@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function tenant(companyId) { return signedIn() && profile().companyId == companyId; }
+    function roleIn(roles) { return profile().role in roles; }
+    function staff(companyId) { return tenant(companyId) && roleIn(['owner', 'admin', 'manager', 'agent']); }
+    function manager(companyId) { return tenant(companyId) && roleIn(['owner', 'admin', 'manager']); }
+    function administrator(companyId) { return tenant(companyId) && roleIn(['owner', 'admin']); }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create, update, delete: if false;
+    }
+
+    match /companies/{companyId} {
+      allow read: if tenant(companyId);
+      allow create, update, delete: if false;
+
+      match /agents/{agentId} {
+        allow read: if staff(companyId);
+        allow create, update, delete: if manager(companyId);
+      }
+      match /leads/{leadId} {
+        allow read, create, update: if staff(companyId);
+        allow delete: if manager(companyId);
+      }
+      match /clients/{clientId} {
+        allow read, create, update: if staff(companyId);
+        allow delete: if manager(companyId);
+      }
+      match /whatsappThreads/{threadId} {
+        allow read: if staff(companyId);
+        allow write: if false;
+      }
+      match /calendarEvents/{eventId} {
+        allow read: if staff(companyId);
+        allow write: if false;
+      }
+      match /subscription/{subscriptionId} {
+        allow read: if administrator(companyId);
+        allow write: if false;
+      }
+      match /subscriptionHistory/{historyId} {
+        allow read: if administrator(companyId);
+        allow write: if false;
+      }
+      match /auditLogs/{logId} {
+        allow read: if administrator(companyId);
+        allow write: if false;
+      }
+    }
+
+    match /integrationSecrets/{document=**} { allow read, write: if false; }
+    match /webhookMessages/{messageId} { allow read, write: if false; }
+  }
+}

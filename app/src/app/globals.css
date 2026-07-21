@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Estilos globales para tu SaaS oscuro con acento esmeralda */
+
+body {
+    background-color: #020617;
+    /* Slate 950 profundo */
+    color: #f8fafc;
+    /* Gris claro premium */
+    font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+
+/* Clases de utilidad personalizadas por si las necesitas */
+
+.card-premium {
+    background-color: rgba(15, 23, 42, 0.8);
+    /* Slate 900 con opacidad */
+    border: 1px solid #1e293b;
+    /* Borde sutil */
+    border-radius: 1rem;
+}

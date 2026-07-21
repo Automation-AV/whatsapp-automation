@@ -1,0 +1,24 @@
+{
+    "name": "wa-ia-saas-functions",
+    "version": "0.1.0",
+    "private": true,
+    "main": "lib/index.js",
+    "scripts": {
+        "build": "tsc",
+        "test": "npm run build && node --test test/*.test.js",
+        "serve": "firebase emulators:start --only functions",
+        "deploy": "firebase deploy --only functions"
+    },
+    "engines": {
+        "node": "22"
+    },
+    "dependencies": {
+        "firebase-admin": "^11.11.0",
+        "firebase-functions": "^4.5.0",
+        "openai": "^5.6.0",
+        "axios": "^1.6.0"
+    },
+    "devDependencies": {
+        "typescript": "^5.6.0"
+    }
+}

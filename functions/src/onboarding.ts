@@ -1,0 +1,48 @@
+import * as admin from 'firebase-admin'
+import * as functions from 'firebase-functions'
+import { sendHttpError, verifyFirebaseToken } from './auth'
+
+export async function onboardOnce<T>(existing: T | null, create: () => Promise<T>): Promise<{ value: T; alreadyOnboarded: boolean }> {
+  return existing ? { value: existing, alreadyOnboarded: true } : { value: await create(), alreadyOnboarded: false }
+}
+
+export async function onboardUserHandler(req: any, res: any) {
+  try {
+    const token = await verifyFirebaseToken(req)
+    const db = admin.firestore()
+    const userRef = db.collection('users').doc(token.uid)
+    const result = await db.runTransaction(async (transaction) => {
+      const existing = await transaction.get(userRef)
+      return onboardOnce(existing.exists ? existing.data() as object : null, async () => {
+        const companyRef = db.collection('companies').doc()
+        const companyId = companyRef.id
+        transaction.create(companyRef, {
+          name: typeof req.body?.name === 'string' && req.body.name.trim() ? req.body.name.trim() : 'Empresa',
+          vertical: 'inmobiliarias',
+          plan: 'starter',
+          settings: { timezone: 'Europe/Madrid', currency: 'EUR' },
+          integrations: {
+            whatsapp: { enabled: false, phoneNumberId: null },
+            googleCalendar: { enabled: false, calendarId: null }
+          },
+          createdBy: token.uid,
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        })
+        const profile = {
+          uid: token.uid,
+          companyId,
+          role: 'owner',
+          profile: { name: token.name ?? null, email: token.email ?? null },
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        }
+        transaction.create(userRef, profile)
+        return profile
+      })
+    })
+    res.status(result.alreadyOnboarded ? 200 : 201).json({ ...result.value, alreadyOnboarded: result.alreadyOnboarded })
+  } catch (error) {
+    sendHttpError(res, error, 'onboardUser')
+  }
+}
+
+export const onboardUser = functions.https.onRequest(onboardUserHandler)
