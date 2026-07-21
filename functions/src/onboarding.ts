@@ -1,6 +1,6 @@
 import * as admin from 'firebase-admin'
-import * as functions from 'firebase-functions'
 import { sendHttpError, verifyFirebaseToken } from './auth'
+import { regionalFunctions } from './firebaseRuntime'
 
 export async function onboardOnce<T>(existing: T | null, create: () => Promise<T>): Promise<{ value: T; alreadyOnboarded: boolean }> {
   return existing ? { value: existing, alreadyOnboarded: true } : { value: await create(), alreadyOnboarded: false }
@@ -36,6 +36,15 @@ export async function onboardUserHandler(req: any, res: any) {
           createdAt: admin.firestore.FieldValue.serverTimestamp()
         }
         transaction.create(userRef, profile)
+        transaction.create(companyRef.collection('pilot').doc('config'), {
+          enabled: false,
+          whatsappEnabled: false,
+          outboundEnabled: false,
+          automaticRepliesEnabled: false,
+          aiRepliesEnabled: false,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedBy: token.uid
+        })
         return profile
       })
     })
@@ -45,4 +54,4 @@ export async function onboardUserHandler(req: any, res: any) {
   }
 }
 
-export const onboardUser = functions.https.onRequest(onboardUserHandler)
+export const onboardUser = regionalFunctions.https.onRequest(onboardUserHandler)

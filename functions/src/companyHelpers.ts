@@ -11,11 +11,21 @@ export async function getCompany(companyId: string) {
 }
 
 export async function getCompanyByWhatsappPhoneId(phoneNumberId: string) {
+  if (!phoneNumberId) return null
   const query = await db.collection('companies').where('integrations.whatsapp.phoneNumberId', '==', phoneNumberId).limit(1).get()
   if (query.empty) {
     return null
   }
   return { companyId: query.docs[0].id, ...query.docs[0].data() }
+}
+
+export async function claimWebhookMessage(companyId: string, messageId: string): Promise<boolean> {
+  const marker = db.collection('webhookMessages').doc(messageId)
+  return db.runTransaction(async (transaction) => {
+    if ((await transaction.get(marker)).exists) return false
+    transaction.create(marker, { companyId, receivedAt: admin.firestore.FieldValue.serverTimestamp() })
+    return true
+  })
 }
 
 export async function saveAuditLog(companyId: string, payload: any) {

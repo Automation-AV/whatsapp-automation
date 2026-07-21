@@ -6,6 +6,7 @@
     "scripts": {
         "build": "tsc",
         "test": "npm run build && node --test test/*.test.js",
+        "test:comm-wa-003": "npm run build && node --test test/pilot.test.js",
         "serve": "firebase emulators:start --only functions",
         "deploy": "firebase deploy --only functions"
     },

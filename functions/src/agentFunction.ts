@@ -1,11 +1,11 @@
 import * as admin from 'firebase-admin'
-import * as functions from 'firebase-functions'
 import { getCallerContext, sendHttpError } from './auth'
+import { regionalFunctions } from './firebaseRuntime'
 
 const READ_ROLES = ['owner', 'admin', 'manager', 'agent'] as const
 const WRITE_ROLES = ['owner', 'admin', 'manager'] as const
 
-export const manageAgents = functions.https.onRequest(async (req, res) => {
+export const manageAgents = regionalFunctions.https.onRequest(async (req, res) => {
   try {
     const action = req.body?.action
     const caller = await getCallerContext(req, action === 'list' ? READ_ROLES : WRITE_ROLES)

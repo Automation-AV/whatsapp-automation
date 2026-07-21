@@ -1,0 +1,83 @@
+const assert = require('node:assert/strict')
+const { test } = require('node:test')
+const { DISABLED_PILOT_FLAGS } = require('../lib/pilot')
+const { processPilotMessage } = require('../lib/pilotMessageProcessor')
+const { buildReadinessResponse } = require('../lib/readiness')
+const { isValidMetaSignature } = require('../lib/webhookSecurity')
+const { postWhatsAppText, WhatsAppProviderError } = require('../lib/whatsappProvider')
+
+function dependencies(overrides = {}) {
+  const calls = { persisted: [], replies: [], logs: [] }
+  return {
+    calls,
+    value: {
+      resolveTenant: async () => ({ companyId: 'company-a' }),
+      claimMessage: async () => true,
+      persistInbound: async (...args) => calls.persisted.push(args),
+      getFlags: async () => DISABLED_PILOT_FLAGS,
+      sendReply: async (...args) => calls.replies.push(args),
+      log: (event, metadata) => calls.logs.push({ event, metadata }),
+      ...overrides
+    }
+  }
+}
+
+const message = { id: 'wamid-1', from: 'contact-1', type: 'text', text: { body: 'Hello\u0000 pilot' }, timestamp: '1' }
+
+test('resolves tenant by server-side phone number ID and rejects unknown numbers', async () => {
+  let resolvedPhoneId
+  const known = dependencies({ resolveTenant: async (phoneId) => { resolvedPhoneId = phoneId; return { companyId: 'company-a' } } })
+  assert.equal(await processPilotMessage('phone-1', message, known.value), 'recorded')
+  assert.equal(resolvedPhoneId, 'phone-1')
+  const unknown = dependencies({ resolveTenant: async () => null })
+  assert.equal(await processPilotMessage('unknown', message, unknown.value), 'unknown-tenant')
+  assert.equal(unknown.calls.persisted.length, 0)
+})
+
+test('persists a sanitized inbound message under the resolved tenant', async () => {
+  const setup = dependencies()
+  await processPilotMessage('phone-1', message, setup.value)
+  assert.equal(setup.calls.persisted.length, 1)
+  assert.equal(setup.calls.persisted[0][0], 'company-a')
+  assert.equal(setup.calls.persisted[0][3], 'Hello  pilot')
+})
+
+test('deduplicates messages before persistence', async () => {
+  const setup = dependencies({ claimMessage: async () => false })
+  assert.equal(await processPilotMessage('phone-1', message, setup.value), 'duplicate')
+  assert.equal(setup.calls.persisted.length, 0)
+})
+
+test('disabled pilot records inbound and skips outbound reply', async () => {
+  const setup = dependencies()
+  assert.equal(await processPilotMessage('phone-1', message, setup.value), 'recorded')
+  assert.equal(setup.calls.replies.length, 0)
+})
+
+test('enabled deterministic reply uses the fixed acknowledgement', async () => {
+  const setup = dependencies({ getFlags: async () => ({ enabled: true, whatsappEnabled: true, outboundEnabled: true, automaticRepliesEnabled: true, aiRepliesEnabled: false }) })
+  assert.equal(await processPilotMessage('phone-1', message, setup.value), 'replied')
+  assert.match(setup.calls.replies[0][2], /^Gracias por tu mensaje/)
+})
+
+test('invalid Meta signature is rejected', () => {
+  assert.equal(isValidMetaSignature(Buffer.from('payload'), 'sha256=deadbeef', 'staging-secret'), false)
+})
+
+test('provider errors are sanitized and no real request is sent', async () => {
+  const mockPost = async () => { const error = new Error('token=super-secret body=private'); error.code = 'ECONNRESET'; error.response = { status: 503 }; throw error }
+  await assert.rejects(postWhatsAppText('phone-1', 'super-secret', 'contact', 'private', mockPost), (error) => {
+    assert.ok(error instanceof WhatsAppProviderError)
+    assert.equal(error.failure.code, 'ECONNRESET')
+    assert.equal(error.failure.status, 503)
+    assert.doesNotMatch(error.message, /super-secret|private/)
+    return true
+  })
+})
+
+test('readiness response exposes booleans but no credentials', () => {
+  const response = buildReadinessResponse({ firebaseInitialized: true, nonSecretConfigurationPresent: true, whatsappIntegrationConfigured: true, serverSecretsConfigured: true, flags: DISABLED_PILOT_FLAGS })
+  const serialized = JSON.stringify(response)
+  assert.equal(response.status, 'ready')
+  assert.doesNotMatch(serialized, /super-secret|accessToken|authorization|private-message/i)
+})

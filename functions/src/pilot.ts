@@ -1,0 +1,50 @@
+import * as admin from 'firebase-admin'
+
+export interface PilotFlags {
+  enabled: boolean
+  whatsappEnabled: boolean
+  outboundEnabled: boolean
+  automaticRepliesEnabled: boolean
+  aiRepliesEnabled: boolean
+}
+
+export const DISABLED_PILOT_FLAGS: PilotFlags = {
+  enabled: false,
+  whatsappEnabled: false,
+  outboundEnabled: false,
+  automaticRepliesEnabled: false,
+  aiRepliesEnabled: false
+}
+
+export async function getPilotFlags(companyId: string): Promise<PilotFlags> {
+  const snapshot = await admin.firestore().collection('companies').doc(companyId).collection('pilot').doc('config').get()
+  const data = snapshot.data() ?? {}
+  return {
+    enabled: data.enabled === true,
+    whatsappEnabled: data.whatsappEnabled === true,
+    outboundEnabled: data.outboundEnabled === true,
+    automaticRepliesEnabled: data.automaticRepliesEnabled === true,
+    aiRepliesEnabled: data.aiRepliesEnabled === true
+  }
+}
+
+export function canSendOutbound(flags: PilotFlags): boolean {
+  return flags.enabled && flags.whatsappEnabled && flags.outboundEnabled
+}
+
+export function canSendDeterministicReply(flags: PilotFlags): boolean {
+  return canSendOutbound(flags) && flags.automaticRepliesEnabled
+}
+
+export function sanitizeText(value: unknown, maximumLength = 2000): string {
+  if (typeof value !== 'string') return ''
+  return value.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, maximumLength)
+}
+
+export function safeProviderFailure(error: unknown): { code: string; status?: number } {
+  const candidate = error as { code?: unknown; response?: { status?: unknown } }
+  return {
+    code: typeof candidate?.code === 'string' ? candidate.code.slice(0, 80) : 'PROVIDER_REQUEST_FAILED',
+    ...(typeof candidate?.response?.status === 'number' ? { status: candidate.response.status } : {})
+  }
+}

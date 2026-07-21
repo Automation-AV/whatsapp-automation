@@ -33,6 +33,15 @@ service cloud.firestore {
       match /whatsappThreads/{threadId} {
         allow read: if staff(companyId);
         allow write: if false;
+
+        match /messages/{messageId} {
+          allow read: if staff(companyId);
+          allow write: if false;
+        }
+      }
+      match /pilot/{documentId} {
+        allow read: if administrator(companyId);
+        allow write: if false;
       }
       match /calendarEvents/{eventId} {
         allow read: if staff(companyId);
@@ -54,5 +63,7 @@ service cloud.firestore {
 
     match /integrationSecrets/{document=**} { allow read, write: if false; }
     match /webhookMessages/{messageId} { allow read, write: if false; }
+
+    match /{document=**} { allow read, write: if false; }
   }
 }

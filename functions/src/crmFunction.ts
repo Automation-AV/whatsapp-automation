@@ -1,10 +1,10 @@
-import * as functions from 'firebase-functions'
 import { getCallerContext, sendHttpError } from './auth'
 import { createLead, getClient, listLeads, updateLead } from './crm'
+import { regionalFunctions } from './firebaseRuntime'
 
 const CRM_ROLES = ['owner', 'admin', 'manager', 'agent'] as const
 
-export const createLeadFunction = functions.https.onRequest(async (req, res) => {
+export const createLeadFunction = regionalFunctions.https.onRequest(async (req, res) => {
   try {
     const caller = await getCallerContext(req, CRM_ROLES)
     if (!req.body?.lead) return void res.status(400).json({ error: 'lead is required' })
@@ -12,7 +12,7 @@ export const createLeadFunction = functions.https.onRequest(async (req, res) => 
   } catch (error) { sendHttpError(res, error, 'createLead') }
 })
 
-export const updateLeadFunction = functions.https.onRequest(async (req, res) => {
+export const updateLeadFunction = regionalFunctions.https.onRequest(async (req, res) => {
   try {
     const caller = await getCallerContext(req, CRM_ROLES)
     const { companyId: _ignored, leadId, ...data } = req.body ?? {}
@@ -21,7 +21,7 @@ export const updateLeadFunction = functions.https.onRequest(async (req, res) => 
   } catch (error) { sendHttpError(res, error, 'updateLead') }
 })
 
-export const getClientFunction = functions.https.onRequest(async (req, res) => {
+export const getClientFunction = regionalFunctions.https.onRequest(async (req, res) => {
   try {
     const caller = await getCallerContext(req, CRM_ROLES)
     if (!req.body?.clientId) return void res.status(400).json({ error: 'clientId is required' })
@@ -29,7 +29,7 @@ export const getClientFunction = functions.https.onRequest(async (req, res) => {
   } catch (error) { sendHttpError(res, error, 'getClient') }
 })
 
-export const listLeadsFunction = functions.https.onRequest(async (req, res) => {
+export const listLeadsFunction = regionalFunctions.https.onRequest(async (req, res) => {
   try {
     const caller = await getCallerContext(req, CRM_ROLES)
     res.status(200).json(await listLeads(caller.companyId))

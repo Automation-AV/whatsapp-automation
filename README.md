@@ -34,6 +34,62 @@ Plataforma inicial para administrar agentes IA empresariales con WhatsApp, CRM y
 4. Ejecutar emuladores:
    - `firebase emulators:start`
 
+## Staging controlado
+
+El staging usa un proyecto Firebase independiente y un único número de prueba de Meta. Nunca reutilice identificadores, datos o secretos de producción.
+
+### Requisitos e instalación
+
+- Node.js 22, npm 10, Java 21 o posterior y Firebase CLI local.
+- Instalar exactamente el lockfile con `npm ci`.
+- Copiar `.env.example`, `app/.env.example` y `functions/.env.example` a archivos locales ignorados y reemplazar únicamente valores del entorno.
+- Los valores `NEXT_PUBLIC_FIREBASE_*` son configuración pública del cliente; los tokens de Meta, app secret y verify token nunca son públicos.
+
+### Vincular un futuro proyecto
+
+```bash
+npx firebase login
+npx firebase use --add
+```
+
+Seleccione el proyecto Firebase creado manualmente para staging y asigne el alias `staging`. Verifique con `npx firebase use` y `npx firebase projects:list`. No edite el placeholder para convertirlo en un identificador real versionado.
+
+### Emuladores, tests y builds
+
+```bash
+npm run emulators
+npm run test:rules
+npm test
+npm run typecheck
+npm run build
+```
+
+`test:rules` usa el proyecto seguro `demo-whatsapp-rules` y no requiere credenciales reales.
+
+### Secretos y bootstrap
+
+Configure los secretos administrados de staging con los nombres `META_WEBHOOK_VERIFY_TOKEN` y `META_APP_SECRET`. El token de WhatsApp por tenant reside en el documento server-only `integrationSecrets/{companyId}` y se carga mediante el bootstrap/Admin SDK; nunca se guarda en `companies`, `.env` versionados o el navegador. `OPENAI_API_KEY` no es necesario para el reconocimiento determinista y debe permanecer sin configurar mientras `aiRepliesEnabled=false`.
+
+Después de registrar al propietario y completar onboarding, use credenciales de aplicación predeterminadas autorizadas y ejecute:
+
+```bash
+APP_ENV=staging FIREBASE_PROJECT_ID=<staging-project-id> PILOT_OWNER_UID=<uid> \
+WHATSAPP_PHONE_NUMBER_ID=<meta-test-phone-id> WHATSAPP_ACCESS_TOKEN=<temporary-token> \
+npm run bootstrap:staging
+```
+
+El script es idempotente, rechaza producción y deja todo outbound deshabilitado. No imprime el token.
+
+### Orden de despliegue y activación
+
+1. Revisar coste/billing y vincular el alias staging.
+2. Ejecutar tests, typecheck y builds.
+3. Desplegar reglas e índices: `npx firebase deploy --only firestore:rules,firestore:indexes --project staging`.
+4. Configurar secretos administrados y desplegar Functions: `npx firebase deploy --only functions --project staging`.
+5. Hosting no está configurado en `firebase.json`: el proyecto usa Next.js dinámico y Firebase framework Hosting exige una decisión explícita de billing/experimento. Antes de desplegar frontend, aprobar el proveedor de staging y añadir su configuración en un bloque separado.
+6. Ejecutar bootstrap, verificar webhook y completar [PILOT_ACTIVATION_CHECKLIST](docs/pilot/PILOT_ACTIVATION_CHECKLIST.md).
+7. Ante cualquier anomalía, seguir [ROLLBACK_RUNBOOK](docs/pilot/ROLLBACK_RUNBOOK.md) inmediatamente.
+
 ## Modelo de datos Firestore
 
 - `companies/{companyId}`

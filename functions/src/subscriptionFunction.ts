@@ -1,8 +1,8 @@
-import * as functions from 'firebase-functions'
 import { getCallerContext, sendHttpError } from './auth'
+import { regionalFunctions } from './firebaseRuntime'
 import { updateCompanySubscription } from './subscriptionService'
 
-export const updateSubscription = functions.https.onRequest(async (req, res) => {
+export const updateSubscription = regionalFunctions.https.onRequest(async (req, res) => {
   try {
     const caller = await getCallerContext(req, ['owner', 'admin'])
     if (!req.body?.planId) return void res.status(400).json({ error: 'planId is required' })
