@@ -1,0 +1,27 @@
+# Staging operator checklist
+
+- [ ] `develop` is clean and synchronized with `origin/develop`.
+- [ ] Firebase account is authorized for Automation A&V.
+- [ ] Active alias resolves to `aut-whatsapp-staging`.
+- [ ] Billing is attached; no billing identifier is recorded.
+- [ ] Firestore location is confirmed as `europe-west1` before creation.
+- [ ] Email/Password Auth is enabled; anonymous/social providers are disabled.
+- [ ] Three Meta secrets are configured interactively in Secret Manager.
+- [ ] No secrets or service-account files appear in Git.
+- [ ] Typecheck, lint, builds, 15 focused tests, and 6 rules tests pass.
+- [ ] Audit reports zero critical vulnerabilities.
+- [ ] Deployment guard passes with exact confirmation.
+- [ ] Rules and indexes deploy before Functions.
+- [ ] Hosting strategy is approved and configured before Hosting deploy.
+- [ ] Synthetic owner is securely onboarded; password is not recorded.
+- [ ] Bootstrap leaves pilot and outbound flags disabled.
+- [ ] Readiness response contains no secrets.
+- [ ] Invalid/missing tokens and cross-tenant requests are denied.
+- [ ] Meta GET verification and POST signature checks have concrete evidence.
+- [ ] Inbound-only message is stored once with no outbound reply.
+- [ ] Duplicate payload creates no duplicate message/event.
+- [ ] Deterministic outbound reply is tested once with AI/Calendar disabled.
+- [ ] Outbound, automatic replies, and pilot are disabled after validation.
+- [ ] Logs contain correlation metadata and no credentials/message bodies.
+- [ ] Budget alert and zero minimum instances are confirmed.
+- [ ] Rollback commands and Meta unsubscribe path are available.

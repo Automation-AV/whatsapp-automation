@@ -12,7 +12,9 @@
     "test": "npm test --workspace functions",
     "test:rules": "firebase emulators:exec --project demo-whatsapp-rules --only firestore \"node --test test/firestore.rules.test.js\"",
     "emulators": "firebase emulators:start --project demo-whatsapp-development --only auth,firestore,functions",
-    "bootstrap:staging": "node scripts/bootstrap-staging-pilot.js"
+    "bootstrap:staging": "node scripts/bootstrap-staging-pilot.js",
+    "staging:preflight": "node scripts/staging-preflight.js",
+    "staging:deploy": "node scripts/staging-deploy.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.1",

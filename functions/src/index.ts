@@ -6,7 +6,7 @@ import { getCallerContext, type Role, sendHttpError } from './auth'
 import { getCompanyByWhatsappPhoneId, claimWebhookMessage, saveAuditLog } from './companyHelpers'
 import { createLead, getClient, updateLead } from './crm'
 import { createGoogleCalendarEvent, cancelGoogleCalendarEvent } from './googleCalendar'
-import { regionalFunctions } from './firebaseRuntime'
+import { regionalFunctions, regionalFunctionsWithMetaSecrets } from './firebaseRuntime'
 import { getPilotFlags } from './pilot'
 import { processPilotMessage } from './pilotMessageProcessor'
 import { buildReadinessResponse } from './readiness'
@@ -23,13 +23,12 @@ export const healthcheck = regionalFunctions.https.onRequest((_req, res) => {
   res.status(200).json({ status: 'alive', firebaseInitialized: admin.apps.length > 0 })
 })
 
-export const readiness = regionalFunctions.https.onRequest(async (req, res) => {
+export const readiness = regionalFunctionsWithMetaSecrets.https.onRequest(async (req, res) => {
   try {
     const caller = await getCallerContext(req, ['owner', 'admin', 'manager', 'agent'])
     const db = admin.firestore()
-    const [companySnapshot, secretSnapshot, flags] = await Promise.all([
+    const [companySnapshot, flags] = await Promise.all([
       db.collection('companies').doc(caller.companyId).get(),
-      db.collection('integrationSecrets').doc(caller.companyId).get(),
       getPilotFlags(caller.companyId)
     ])
     const company = companySnapshot.data() ?? {}
@@ -38,14 +37,14 @@ export const readiness = regionalFunctions.https.onRequest(async (req, res) => {
       firebaseInitialized: admin.apps.length > 0,
       nonSecretConfigurationPresent: Boolean(process.env.APP_ENV && process.env.META_APP_ID && process.env.WHATSAPP_BUSINESS_ACCOUNT_ID),
       whatsappIntegrationConfigured: Boolean(whatsapp?.enabled && whatsapp?.phoneNumberId),
-      serverSecretsConfigured: secretSnapshot.exists,
+      serverSecretsConfigured: Boolean(process.env.META_ACCESS_TOKEN && process.env.META_APP_SECRET && process.env.META_WEBHOOK_VERIFY_TOKEN),
       flags
     })
     res.status(response.status === 'ready' ? 200 : 503).json(response)
   } catch (error) { sendHttpError(res, error, 'readiness') }
 })
 
-export const whatsappWebhook = regionalFunctions.https.onRequest(async (req, res) => {
+export const whatsappWebhook = regionalFunctionsWithMetaSecrets.https.onRequest(async (req, res) => {
   if (req.method === 'GET') {
     const challenge = verifyMetaChallenge(req.query, process.env.META_WEBHOOK_VERIFY_TOKEN)
     return challenge === null ? void res.status(403).send('Verification failed') : void res.status(200).send(challenge)
@@ -90,7 +89,7 @@ const TOOL_ROLES: Record<string, readonly Role[]> = {
   update_lead: ['owner', 'admin', 'manager', 'agent'], get_client: ['owner', 'admin', 'manager', 'agent'], update_subscription: ['owner', 'admin']
 }
 
-export const openaiToolCall = regionalFunctions.https.onRequest(async (req, res) => {
+export const openaiToolCall = regionalFunctionsWithMetaSecrets.https.onRequest(async (req, res) => {
   try {
     const functionName = req.body?.function_call?.name
     const allowedRoles = TOOL_ROLES[functionName]

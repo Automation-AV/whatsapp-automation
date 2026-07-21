@@ -7,6 +7,9 @@ interface IntegrationSecrets {
 
 export async function getIntegrationSecrets(companyId: string): Promise<IntegrationSecrets> {
   const snapshot = await admin.firestore().collection('integrationSecrets').doc(companyId).get()
-  if (!snapshot.exists) throw new Error('Server integration secrets are not configured')
-  return snapshot.data() as IntegrationSecrets
+  const stored = snapshot.exists ? snapshot.data() as IntegrationSecrets : {}
+  return {
+    ...stored,
+    whatsappAccessToken: process.env.META_ACCESS_TOKEN
+  }
 }
