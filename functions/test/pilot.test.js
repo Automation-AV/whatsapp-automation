@@ -42,10 +42,24 @@ test('persists a sanitized inbound message under the resolved tenant', async () 
   assert.equal(setup.calls.persisted[0][3], 'Hello  pilot')
 })
 
-test('deduplicates messages before persistence', async () => {
+test('deduplicates processing after idempotent inbound persistence', async () => {
   const setup = dependencies({ claimMessage: async () => false })
   assert.equal(await processPilotMessage('phone-1', message, setup.value), 'duplicate')
-  assert.equal(setup.calls.persisted.length, 0)
+  assert.equal(setup.calls.persisted.length, 1)
+  assert.equal(setup.calls.replies.length, 0)
+})
+
+test('a persistence failure does not claim the message and remains retryable', async () => {
+  let persistenceAttempts = 0
+  let claims = 0
+  const setup = dependencies({
+    persistInbound: async () => { persistenceAttempts += 1; if (persistenceAttempts === 1) throw new Error('temporary persistence failure') },
+    claimMessage: async () => { claims += 1; return true }
+  })
+  await assert.rejects(processPilotMessage('phone-1', message, setup.value), /temporary persistence failure/)
+  assert.equal(claims, 0)
+  assert.equal(await processPilotMessage('phone-1', message, setup.value), 'recorded')
+  assert.equal(claims, 1)
 })
 
 test('disabled pilot records inbound and skips outbound reply', async () => {

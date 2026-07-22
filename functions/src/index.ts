@@ -11,8 +11,8 @@ import { getPilotFlags } from './pilot'
 import { processPilotMessage } from './pilotMessageProcessor'
 import { buildReadinessResponse } from './readiness'
 import { updateCompanySubscription } from './subscriptionService'
-import { recordIncomingWhatsAppMessage, recordWhatsAppStatus, sendWhatsAppMessage } from './whatsapp'
-import { isValidMetaSignature, verifyMetaChallenge } from './webhookSecurity'
+import { recordIncomingWhatsAppMessage, recordWhatsAppStatus, sendWhatsAppMessage, sendWhatsAppTemplate } from './whatsapp'
+import { handleMetaWebhook } from './metaWebhookHandler'
 
 export { manageAgents } from './agentFunction'
 export { createLeadFunction, updateLeadFunction, getClientFunction, listLeadsFunction } from './crmFunction'
@@ -44,48 +44,26 @@ export const readiness = regionalFunctionsWithMetaSecrets.https.onRequest(async 
   } catch (error) { sendHttpError(res, error, 'readiness') }
 })
 
-export const whatsappWebhook = regionalFunctionsWithMetaSecrets.https.onRequest(async (req, res) => {
-  if (req.method === 'GET') {
-    const challenge = verifyMetaChallenge(req.query, process.env.META_WEBHOOK_VERIFY_TOKEN)
-    return challenge === null ? void res.status(403).send('Verification failed') : void res.status(200).send(challenge)
-  }
-  if (req.method !== 'POST') return void res.status(405).send('Method not allowed')
-  if (!isValidMetaSignature(req.rawBody, req.headers['x-hub-signature-256'], process.env.META_APP_SECRET)) {
-    functions.logger.warn('whatsapp_signature_rejected', { requestId: req.headers['x-request-id'] ?? null })
-    return void res.status(401).send('Invalid signature')
-  }
-
-  try {
-    functions.logger.info('whatsapp_webhook_received', { entryCount: Array.isArray(req.body?.entry) ? req.body.entry.length : 0 })
-    const updates = (req.body?.entry ?? []).flatMap((entry: any) => entry.changes || [])
-    for (const change of updates) {
-      const phoneNumberId = change.value?.metadata?.phone_number_id
-      for (const message of change.value?.messages ?? []) {
-        if (!message?.id || !message?.from) continue
-        await processPilotMessage(phoneNumberId, message, {
-          resolveTenant: getCompanyByWhatsappPhoneId,
-          claimMessage: claimWebhookMessage,
-          persistInbound: recordIncomingWhatsAppMessage,
-          getFlags: getPilotFlags,
-          sendReply: sendWhatsAppMessage,
-          log: (event, metadata) => functions.logger.info(event, metadata)
-        })
-      }
-      if (change.value?.statuses?.length) {
-        const company = await getCompanyByWhatsappPhoneId(phoneNumberId)
-        if (company) for (const status of change.value.statuses) await recordWhatsAppStatus(company.companyId, status.recipient_id, status)
-      }
-    }
-    res.status(200).send('EVENT_RECEIVED')
-  } catch (error) {
-    functions.logger.error('whatsapp_webhook_processing_failed', { code: 'WEBHOOK_PROCESSING_FAILED' })
-    res.status(500).send('Webhook processing failed')
-  }
-})
+export const whatsappWebhook = regionalFunctionsWithMetaSecrets.https.onRequest((req, res) => handleMetaWebhook(req, res, {
+  verifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN,
+  appSecret: process.env.META_APP_SECRET,
+  resolveTenant: getCompanyByWhatsappPhoneId,
+  processMessage: (phoneNumberId, message) => processPilotMessage(phoneNumberId, message, {
+    resolveTenant: getCompanyByWhatsappPhoneId,
+    claimMessage: claimWebhookMessage,
+    persistInbound: recordIncomingWhatsAppMessage,
+    getFlags: getPilotFlags,
+    sendReply: sendWhatsAppMessage,
+    log: (event, metadata) => functions.logger.info(event, metadata)
+  }),
+  claimStatus: claimWebhookMessage,
+  recordStatus: recordWhatsAppStatus,
+  log: (severity, event, metadata) => functions.logger[severity](event, metadata)
+}))
 
 const TOOL_ROLES: Record<string, readonly Role[]> = {
   create_calendar_event: ['owner', 'admin', 'manager'], cancel_calendar_event: ['owner', 'admin', 'manager'],
-  send_whatsapp_message: ['owner', 'admin', 'manager'], create_lead: ['owner', 'admin', 'manager', 'agent'],
+  send_whatsapp_message: ['owner', 'admin', 'manager'], send_whatsapp_template: ['owner', 'admin', 'manager'], create_lead: ['owner', 'admin', 'manager', 'agent'],
   update_lead: ['owner', 'admin', 'manager', 'agent'], get_client: ['owner', 'admin', 'manager', 'agent'], update_subscription: ['owner', 'admin']
 }
 
@@ -101,6 +79,7 @@ export const openaiToolCall = regionalFunctionsWithMetaSecrets.https.onRequest(a
       case 'create_calendar_event': data = await createGoogleCalendarEvent(caller.companyId, args); break
       case 'cancel_calendar_event': data = await cancelGoogleCalendarEvent(caller.companyId, args.eventId); break
       case 'send_whatsapp_message': data = await sendWhatsAppMessage(caller.companyId, args.to, args.message, req.body?.correlationId ?? 'tool-call'); break
+      case 'send_whatsapp_template': data = await sendWhatsAppTemplate(caller.companyId, args.to, args.templateName, args.languageCode, args.components, req.body?.correlationId ?? 'tool-call'); break
       case 'create_lead': data = await createLead(caller.companyId, args); break
       case 'update_lead': data = await updateLead(caller.companyId, args.leadId, args); break
       case 'get_client': data = await getClient(caller.companyId, args.clientId); break

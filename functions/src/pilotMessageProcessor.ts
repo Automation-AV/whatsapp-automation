@@ -1,4 +1,5 @@
-import { canSendDeterministicReply, type PilotFlags, sanitizeText } from './pilot'
+import { canSendDeterministicReply, type PilotFlags } from './pilot'
+import { normalizeMetaMessage } from './metaMessage'
 
 export interface IncomingTextMessage {
   id: string
@@ -26,13 +27,13 @@ export async function processPilotMessage(phoneNumberId: string, message: Incomi
     return 'unknown-tenant'
   }
   dependencies.log('whatsapp_tenant_resolved', { companyId: tenant.companyId, messageId: message.id })
+  const normalized = normalizeMetaMessage(message)
+  await dependencies.persistInbound(tenant.companyId, phoneNumberId, message, normalized.text)
+  dependencies.log('whatsapp_inbound_persisted', { companyId: tenant.companyId, messageId: message.id })
   if (!(await dependencies.claimMessage(tenant.companyId, message.id))) {
     dependencies.log('whatsapp_duplicate_message', { companyId: tenant.companyId, messageId: message.id })
     return 'duplicate'
   }
-
-  await dependencies.persistInbound(tenant.companyId, phoneNumberId, message, sanitizeText(message.text?.body))
-  dependencies.log('whatsapp_inbound_persisted', { companyId: tenant.companyId, messageId: message.id })
   const flags = await dependencies.getFlags(tenant.companyId)
   if (!canSendDeterministicReply(flags)) {
     dependencies.log('whatsapp_automatic_reply_skipped', { companyId: tenant.companyId, messageId: message.id, pilotEnabled: flags.pilotEnabled })

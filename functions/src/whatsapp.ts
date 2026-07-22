@@ -3,10 +3,13 @@ import * as functions from 'firebase-functions'
 import { getIntegrationSecrets } from './integrationSecrets'
 import { canSendOutbound, getPilotFlags, safeProviderFailure, sanitizeText } from './pilot'
 import { postWhatsAppText, WhatsAppProviderError } from './whatsappProvider'
+import { normalizeMetaMessage } from './metaMessage'
+import { metaMetric } from './metrics'
 
 const db = admin.firestore()
 
 export async function sendWhatsAppMessage(companyId: string, to: string, message: string, correlationId = 'manual') {
+  const startedAt = Date.now()
   const companyDoc = await db.collection('companies').doc(companyId).get()
   if (!companyDoc.exists) throw new Error('Company not found')
   const company = companyDoc.data() as any
@@ -22,15 +25,43 @@ export async function sendWhatsAppMessage(companyId: string, to: string, message
     const providerMessageId = response?.messages?.[0]?.id ?? null
     await persistOutboundMessage(companyId, config.phoneNumberId, to, providerMessageId, message, correlationId)
     functionsLog('whatsapp_outbound_success', { companyId, correlationId, providerMessageId })
+    functionsLog('meta_metric', metaMetric('meta_messages_sent', { companyId, messageType: 'text', outcome: 'accepted', durationMs: Date.now() - startedAt }))
     return response
   } catch (error) {
     const failure = error instanceof WhatsAppProviderError ? error.failure : safeProviderFailure(error)
     functionsLog('whatsapp_outbound_failure', { companyId, correlationId, ...failure }, 'error')
+    functionsLog('meta_metric', metaMetric('meta_message_errors', { companyId, messageType: 'text', outcome: failure.code, durationMs: Date.now() - startedAt }), 'error')
+    throw new Error(`WhatsApp provider request failed (${failure.code})`)
+  }
+}
+
+export async function sendWhatsAppTemplate(companyId: string, to: string, templateName: string, languageCode: string, components: unknown[] = [], correlationId = 'template') {
+  const startedAt = Date.now()
+  const companyDoc = await db.collection('companies').doc(companyId).get()
+  if (!companyDoc.exists) throw new Error('Company not found')
+  const company = companyDoc.data() as any
+  const flags = await getPilotFlags(companyId)
+  if (!canSendOutbound(flags)) throw new Error('Pilot outbound messaging is disabled')
+  const secrets = await getIntegrationSecrets(companyId)
+  const config = company.integrations?.whatsapp
+  if (!config?.enabled || !secrets.whatsappAccessToken || !config?.phoneNumberId) throw new Error('WhatsApp integration is not configured')
+  const { postWhatsAppTemplate } = await import('./whatsappProvider')
+  functionsLog('whatsapp_outbound_attempt', { companyId, correlationId, messageType: 'template' })
+  try {
+    const response = await postWhatsAppTemplate(config.phoneNumberId, secrets.whatsappAccessToken, to, templateName, languageCode, components)
+    functionsLog('whatsapp_outbound_success', { companyId, correlationId, messageType: 'template', providerMessageId: response?.messages?.[0]?.id ?? null })
+    functionsLog('meta_metric', metaMetric('meta_messages_sent', { companyId, messageType: 'template', outcome: 'accepted', durationMs: Date.now() - startedAt }))
+    return response
+  } catch (error) {
+    const failure = error instanceof WhatsAppProviderError ? error.failure : safeProviderFailure(error)
+    functionsLog('whatsapp_outbound_failure', { companyId, correlationId, messageType: 'template', ...failure }, 'error')
+    functionsLog('meta_metric', metaMetric('meta_message_errors', { companyId, messageType: 'template', outcome: failure.code, durationMs: Date.now() - startedAt }), 'error')
     throw new Error(`WhatsApp provider request failed (${failure.code})`)
   }
 }
 
 export async function recordIncomingWhatsAppMessage(companyId: string, phoneNumberId: string, message: any, text = sanitizeText(message?.text?.body)) {
+  const normalized = normalizeMetaMessage(message)
   const thread = db.collection('companies').doc(companyId).collection('whatsappThreads').doc(message.from)
   const messageRef = thread.collection('messages').doc(message.id)
   const data = {
@@ -39,8 +70,9 @@ export async function recordIncomingWhatsAppMessage(companyId: string, phoneNumb
     externalContactId: message.from,
     providerMessageId: message.id,
     direction: 'inbound',
-    messageType: message.type ?? 'unknown',
+    messageType: normalized.type,
     text,
+    content: normalized.content,
     providerTimestamp: message.timestamp ?? null,
     status: 'received',
     processingState: 'recorded',
@@ -73,6 +105,6 @@ async function persistOutboundMessage(companyId: string, phoneNumberId: string, 
   await thread.set({ threadId: to, lastText: sanitizeText(text), lastDirection: 'outbound', lastUpdated: admin.firestore.FieldValue.serverTimestamp() }, { merge: true })
 }
 
-function functionsLog(event: string, metadata: Record<string, unknown>, severity: 'info' | 'error' = 'info') {
+function functionsLog(event: string, metadata: object, severity: 'info' | 'error' = 'info') {
   functions.logger[severity](event, metadata)
 }

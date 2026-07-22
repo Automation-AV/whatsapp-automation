@@ -42,9 +42,15 @@ export function sanitizeText(value: unknown, maximumLength = 2000): string {
 }
 
 export function safeProviderFailure(error: unknown): { code: string; status?: number } {
-  const candidate = error as { code?: unknown; response?: { status?: unknown } }
+  const candidate = error as { code?: unknown; response?: { status?: unknown; data?: { error?: { code?: unknown } } } }
+  const metaCode = candidate?.response?.data?.error?.code
+  const code = typeof metaCode === 'number'
+    ? `META_${metaCode}`
+    : typeof candidate?.code === 'string'
+      ? candidate.code.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80)
+      : 'PROVIDER_REQUEST_FAILED'
   return {
-    code: typeof candidate?.code === 'string' ? candidate.code.slice(0, 80) : 'PROVIDER_REQUEST_FAILED',
+    code,
     ...(typeof candidate?.response?.status === 'number' ? { status: candidate.response.status } : {})
   }
 }
