@@ -34,7 +34,7 @@ Do not connect the Meta test number until every required gate is checked with ev
 
 ## Controlled reply and emergency gates
 
-- [ ] Enable `enabled`, `whatsappEnabled`, `outboundEnabled`, and `automaticRepliesEnabled` only for the test window.
+- [ ] Enable `pilotEnabled`, `whatsappEnabled`, `outboundEnabled`, and `automaticRepliesEnabled` only for the test window.
 - [ ] Deterministic acknowledgement succeeds; `aiRepliesEnabled` remains false.
 - [ ] Provider failure produces sanitized logs and no credential exposure.
 - [ ] Emergency disable tested: outbound and automatic flags false, no later outbound attempt.

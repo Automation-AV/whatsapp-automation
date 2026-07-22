@@ -23,7 +23,7 @@ async function main() {
     if (!(await transaction.get(company)).exists) throw new Error('Onboarded company not found')
     transaction.set(company, { integrations: { whatsapp: { enabled: true, phoneNumberId } }, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true })
     transaction.set(company.collection('pilot').doc('config'), {
-      enabled: false, whatsappEnabled: true, outboundEnabled: false,
+      pilotEnabled: false, whatsappEnabled: true, outboundEnabled: false,
       automaticRepliesEnabled: false, aiRepliesEnabled: false,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: ownerUid
     }, { merge: true })

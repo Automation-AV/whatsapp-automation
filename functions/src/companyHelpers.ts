@@ -12,8 +12,8 @@ export async function getCompany(companyId: string) {
 
 export async function getCompanyByWhatsappPhoneId(phoneNumberId: string) {
   if (!phoneNumberId) return null
-  const query = await db.collection('companies').where('integrations.whatsapp.phoneNumberId', '==', phoneNumberId).limit(1).get()
-  if (query.empty) {
+  const query = await db.collection('companies').where('integrations.whatsapp.phoneNumberId', '==', phoneNumberId).limit(2).get()
+  if (query.size !== 1) {
     return null
   }
   return { companyId: query.docs[0].id, ...query.docs[0].data() }

@@ -29,8 +29,8 @@ This engineering checklist is not legal advice. It applies only to the controlle
 
 ## Disable and deletion
 
-1. Set `automaticRepliesEnabled`, `outboundEnabled`, `whatsappEnabled`, and `enabled` to `false` in `companies/{companyId}/pilot/config` using an authorized Admin SDK/Console session.
+1. Set `automaticRepliesEnabled`, `outboundEnabled`, `whatsappEnabled`, and `pilotEnabled` to `false` in `companies/{companyId}/pilot/config` using an authorized Admin SDK/Console session.
 2. Revoke the Meta access token and disconnect or replace the webhook when required.
 3. Export only if the approved pilot record requires preservation.
-4. Delete the pilot company's `whatsappThreads` documents and nested `messages`, then its `webhookMessages` markers and server secret document using an authorized administrative process.
+4. Delete the pilot company's `whatsappThreads` documents and nested `messages`, then its `webhookMessages` markers using an authorized administrative process. Handle server-managed credentials separately.
 5. Record who performed deletion, when it occurred, and the verification result without copying message content.

@@ -1,7 +1,7 @@
 import * as admin from 'firebase-admin'
 
 export interface PilotFlags {
-  enabled: boolean
+  pilotEnabled: boolean
   whatsappEnabled: boolean
   outboundEnabled: boolean
   automaticRepliesEnabled: boolean
@@ -9,7 +9,7 @@ export interface PilotFlags {
 }
 
 export const DISABLED_PILOT_FLAGS: PilotFlags = {
-  enabled: false,
+  pilotEnabled: false,
   whatsappEnabled: false,
   outboundEnabled: false,
   automaticRepliesEnabled: false,
@@ -20,7 +20,7 @@ export async function getPilotFlags(companyId: string): Promise<PilotFlags> {
   const snapshot = await admin.firestore().collection('companies').doc(companyId).collection('pilot').doc('config').get()
   const data = snapshot.data() ?? {}
   return {
-    enabled: data.enabled === true,
+    pilotEnabled: data.pilotEnabled === true,
     whatsappEnabled: data.whatsappEnabled === true,
     outboundEnabled: data.outboundEnabled === true,
     automaticRepliesEnabled: data.automaticRepliesEnabled === true,
@@ -29,7 +29,7 @@ export async function getPilotFlags(companyId: string): Promise<PilotFlags> {
 }
 
 export function canSendOutbound(flags: PilotFlags): boolean {
-  return flags.enabled && flags.whatsappEnabled && flags.outboundEnabled
+  return flags.pilotEnabled && flags.whatsappEnabled && flags.outboundEnabled
 }
 
 export function canSendDeterministicReply(flags: PilotFlags): boolean {

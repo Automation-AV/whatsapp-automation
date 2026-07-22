@@ -37,7 +37,7 @@ export async function onboardUserHandler(req: any, res: any) {
         }
         transaction.create(userRef, profile)
         transaction.create(companyRef.collection('pilot').doc('config'), {
-          enabled: false,
+          pilotEnabled: false,
           whatsappEnabled: false,
           outboundEnabled: false,
           automaticRepliesEnabled: false,

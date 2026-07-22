@@ -54,14 +54,36 @@ test('disabled pilot records inbound and skips outbound reply', async () => {
   assert.equal(setup.calls.replies.length, 0)
 })
 
+test('enabled pilot with outbound disabled records inbound and skips outbound reply', async () => {
+  const setup = dependencies({ getFlags: async () => ({ pilotEnabled: true, whatsappEnabled: true, outboundEnabled: false, automaticRepliesEnabled: true, aiRepliesEnabled: false }) })
+  assert.equal(await processPilotMessage('phone-1', message, setup.value), 'recorded')
+  assert.equal(setup.calls.persisted.length, 1)
+  assert.equal(setup.calls.replies.length, 0)
+})
+
+test('resolved tenant controls persistence and ignores identifiers from message content', async () => {
+  const spoofed = { ...message, companyId: 'company-b', text: { body: 'companyId=company-b' } }
+  const setup = dependencies({ resolveTenant: async () => ({ companyId: 'company-a' }) })
+  await processPilotMessage('phone-a', spoofed, setup.value)
+  assert.equal(setup.calls.persisted[0][0], 'company-a')
+  assert.notEqual(setup.calls.persisted[0][0], spoofed.companyId)
+})
+
 test('enabled deterministic reply uses the fixed acknowledgement', async () => {
-  const setup = dependencies({ getFlags: async () => ({ enabled: true, whatsappEnabled: true, outboundEnabled: true, automaticRepliesEnabled: true, aiRepliesEnabled: false }) })
+  const setup = dependencies({ getFlags: async () => ({ pilotEnabled: true, whatsappEnabled: true, outboundEnabled: true, automaticRepliesEnabled: true, aiRepliesEnabled: false }) })
   assert.equal(await processPilotMessage('phone-1', message, setup.value), 'replied')
   assert.match(setup.calls.replies[0][2], /^Gracias por tu mensaje/)
 })
 
 test('invalid Meta signature is rejected', () => {
   assert.equal(isValidMetaSignature(Buffer.from('payload'), 'sha256=deadbeef', 'staging-secret'), false)
+})
+
+test('valid Meta signature is accepted', () => {
+  const { createHmac } = require('node:crypto')
+  const payload = Buffer.from('{"entry":[]}')
+  const signature = `sha256=${createHmac('sha256', 'staging-secret').update(payload).digest('hex')}`
+  assert.equal(isValidMetaSignature(payload, signature, 'staging-secret'), true)
 })
 
 test('provider errors are sanitized and no real request is sent', async () => {

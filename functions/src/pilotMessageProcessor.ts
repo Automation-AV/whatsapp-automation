@@ -35,7 +35,7 @@ export async function processPilotMessage(phoneNumberId: string, message: Incomi
   dependencies.log('whatsapp_inbound_persisted', { companyId: tenant.companyId, messageId: message.id })
   const flags = await dependencies.getFlags(tenant.companyId)
   if (!canSendDeterministicReply(flags)) {
-    dependencies.log('whatsapp_automatic_reply_skipped', { companyId: tenant.companyId, messageId: message.id, pilotEnabled: flags.enabled })
+    dependencies.log('whatsapp_automatic_reply_skipped', { companyId: tenant.companyId, messageId: message.id, pilotEnabled: flags.pilotEnabled })
     return 'recorded'
   }
 

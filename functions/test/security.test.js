@@ -31,6 +31,11 @@ test('verifies Meta GET challenges', () => {
   assert.equal(verifyMetaChallenge({ 'hub.mode': 'subscribe', 'hub.verify_token': 'wrong', 'hub.challenge': 'challenge' }, 'token'), null)
 })
 
+test('rejects incomplete and invalid Meta GET challenges', () => {
+  assert.equal(verifyMetaChallenge({ 'hub.mode': 'subscribe', 'hub.challenge': 'challenge' }, 'token'), null)
+  assert.equal(verifyMetaChallenge({ 'hub.mode': 'publish', 'hub.verify_token': 'token', 'hub.challenge': 'challenge' }, 'token'), null)
+})
+
 test('rejects invalid webhook signatures', () => {
   assert.equal(isValidMetaSignature(Buffer.from('payload'), 'sha256=deadbeef', 'secret'), false)
   const signature = `sha256=${createHmac('sha256', 'secret').update('payload').digest('hex')}`

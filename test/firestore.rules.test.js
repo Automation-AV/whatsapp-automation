@@ -23,8 +23,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'companies/company-b'), { name: 'B' })
     await setDoc(doc(db, 'companies/company-a/leads/lead-a'), { name: 'Lead A' })
     await setDoc(doc(db, 'companies/company-b/leads/lead-b'), { name: 'Lead B' })
-    await setDoc(doc(db, 'companies/company-a/pilot/config'), { enabled: false })
-    await setDoc(doc(db, 'integrationSecrets/company-a'), { whatsappAccessToken: 'not-a-real-secret' })
+    await setDoc(doc(db, 'companies/company-a/pilot/config'), { pilotEnabled: false })
+    await setDoc(doc(db, 'integrationSecrets/company-a'), { secretReference: 'server-only' })
   })
 })
 after(async () => environment?.cleanup())
@@ -47,7 +47,7 @@ test('agent cannot change subscriptions, integration configuration, or pilot fla
   const agent = environment.authenticatedContext('agent-a').firestore()
   await assertFails(setDoc(doc(agent, 'companies/company-a/subscription/current'), { plan: 'pro' }))
   await assertFails(updateDoc(doc(agent, 'companies/company-a'), { integrations: { whatsapp: { enabled: true } } }))
-  await assertFails(updateDoc(doc(agent, 'companies/company-a/pilot/config'), { enabled: true }))
+  await assertFails(updateDoc(doc(agent, 'companies/company-a/pilot/config'), { pilotEnabled: true }))
 })
 
 test('users cannot change role or companyId', async () => {

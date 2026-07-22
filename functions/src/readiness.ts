@@ -17,7 +17,7 @@ export function buildReadinessResponse(input: ReadinessInput) {
       nonSecretConfigurationPresent: input.nonSecretConfigurationPresent,
       whatsappIntegrationConfigured: input.whatsappIntegrationConfigured,
       serverSecretsConfigured: input.serverSecretsConfigured,
-      pilotEnabled: input.flags.enabled,
+      pilotEnabled: input.flags.pilotEnabled,
       whatsappEnabled: input.flags.whatsappEnabled,
       outboundEnabled: input.flags.outboundEnabled,
       automaticRepliesEnabled: input.flags.automaticRepliesEnabled,

@@ -5,7 +5,7 @@
 1. In the staging Firebase Console, open `companies/{companyId}/pilot/config`.
 2. Set `automaticRepliesEnabled=false` and `aiRepliesEnabled=false`.
 3. Set `outboundEnabled=false`; this blocks deterministic and manual/tool outbound messages.
-4. Set `whatsappEnabled=false` and `enabled=false` to disable the pilot tenant completely.
+4. Set `whatsappEnabled=false` and `pilotEnabled=false` to disable the pilot tenant completely.
 5. Send a signed inbound test webhook. Confirm it may still record inbound data but produces the structured `whatsapp_automatic_reply_skipped` log and no outbound attempt.
 6. Search Functions logs for `whatsapp_outbound_attempt` after the disable timestamp. There must be none.
 
@@ -14,7 +14,7 @@
 1. In Meta for Developers, revoke or rotate the staging system-user/access token.
 2. Remove the callback URL or change the subscription to a non-routable controlled staging endpoint.
 3. If compromise is suspected, rotate the Meta app secret and webhook verify token as managed secrets.
-4. Update `integrationSecrets/{companyId}` only through an authorized server/Admin process. Never paste tokens into company documents or browser forms.
+4. Update credentials only in the approved server-side secret store. Never place tokens in Firestore, company documents, browser forms, or source control.
 
 ## Firebase rollback
 
@@ -26,7 +26,7 @@
 ## Data decision
 
 - Preserve: restrict access, document the retention deadline, and keep the pilot disabled.
-- Delete: recursively delete pilot conversation subcollections, message-ID markers belonging to the company, audit entries covered by the approved deletion, and `integrationSecrets/{companyId}`.
+- Delete: recursively delete pilot conversation subcollections, message-ID markers belonging to the company, and audit entries covered by the approved deletion. Rotate or destroy server-managed credentials separately.
 - Firestore Console document deletion does not automatically guarantee every nested subcollection is removed; use a verified recursive administrative deletion process.
 
 ## Verification
