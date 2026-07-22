@@ -1,6 +1,12 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const appRoot = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-    /* Tus otras configuraciones si las hay, pero sin experimental.serverActions */
+    output: 'standalone',
+    outputFileTracingRoot: appRoot,
 };
 
 export default nextConfig;
