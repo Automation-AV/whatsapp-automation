@@ -3,12 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "workspaces": [
-    "app",
     "functions"
   ],
   "scripts": {
-    "build": "npm run build --workspace functions && npm run build --workspace app",
-    "typecheck": "npm exec tsc -- --noEmit -p app/tsconfig.json && npm exec tsc -- --noEmit -p functions/tsconfig.json",
+    "build": "npm run build --workspace functions && npm --prefix app run build",
+    "typecheck": "npm --prefix app exec tsc -- --noEmit -p app/tsconfig.json && npm exec tsc -- --noEmit -p functions/tsconfig.json",
     "test": "npm test --workspace functions",
     "test:rules": "firebase emulators:exec --project demo-whatsapp-rules --only firestore \"node --test test/firestore.rules.test.js\"",
     "emulators": "firebase emulators:start --project demo-whatsapp-development --only auth,firestore,functions",
