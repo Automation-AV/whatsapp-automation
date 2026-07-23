@@ -102,7 +102,7 @@ test('valid Meta signature is accepted', () => {
 
 test('provider errors are sanitized and no real request is sent', async () => {
   const mockPost = async () => { const error = new Error('token=super-secret body=private'); error.code = 'ECONNRESET'; error.response = { status: 503 }; throw error }
-  await assert.rejects(postWhatsAppText('phone-1', 'super-secret', 'contact', 'private', mockPost), (error) => {
+  await assert.rejects(postWhatsAppText('phone-1', { accessToken: 'super-secret', appSecret: 'app-secret' }, 'contact', 'private', mockPost), (error) => {
     assert.ok(error instanceof WhatsAppProviderError)
     assert.equal(error.failure.code, 'ECONNRESET')
     assert.equal(error.failure.status, 503)

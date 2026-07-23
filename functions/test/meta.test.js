@@ -3,8 +3,11 @@ const { test } = require('node:test')
 const { normalizeMetaMessage, SUPPORTED_META_MESSAGE_TYPES } = require('../lib/metaMessage')
 const { metaMetric } = require('../lib/metrics')
 const { handleMetaWebhook } = require('../lib/metaWebhookHandler')
+const { createAppSecretProof } = require('../lib/metaGraph')
 const { postWhatsAppTemplate, postWhatsAppText, WhatsAppProviderError } = require('../lib/whatsappProvider')
 const { createHmac } = require('node:crypto')
+
+const testCredentials = { accessToken: 'test-token', appSecret: 'test-app-secret' }
 
 function responseRecorder() {
   const result = { statusCode: 0, body: '', headers: {} }
@@ -88,17 +91,48 @@ test('sends a valid template payload through the injected Meta client', async ()
   let request
   const components = [{ type: 'body', parameters: [{ type: 'text', text: 'Test value' }] }]
   const post = async (...args) => { request = args; return { data: { messages: [{ id: 'wamid-template' }] } } }
-  const response = await postWhatsAppTemplate('phone-test', 'test-token', 'recipient-test', 'hello_world', 'en_US', components, post)
+  const response = await postWhatsAppTemplate('phone-test', testCredentials, 'recipient-test', 'hello_world', 'en_US', components, post)
   assert.equal(response.messages[0].id, 'wamid-template')
   assert.equal(request[1].type, 'template')
   assert.equal(request[1].template.name, 'hello_world')
   assert.deepEqual(request[1].template.components, components)
   assert.equal(request[2].timeout, 10000)
+  assert.equal(request[2].params.appsecret_proof, createAppSecretProof(testCredentials))
+})
+
+test('calculates appsecret_proof as a 64-character lowercase SHA-256 HMAC without logging secrets', () => {
+  const logs = []
+  const originalLog = console.log
+  console.log = (...args) => logs.push(args)
+  try {
+    const proof = createAppSecretProof(testCredentials)
+    assert.equal(proof, createHmac('sha256', testCredentials.appSecret).update(testCredentials.accessToken).digest('hex'))
+    assert.equal(proof.length, 64)
+    assert.match(proof, /^[a-f0-9]{64}$/)
+  } finally {
+    console.log = originalLog
+  }
+  assert.deepEqual(logs, [])
+})
+
+test('automatically includes appsecret_proof in every outbound Graph request', async () => {
+  const requests = []
+  const post = async (...args) => {
+    requests.push(args)
+    return { data: { messages: [{ id: 'wamid-test' }] } }
+  }
+  await postWhatsAppText('phone-test', testCredentials, 'recipient-test', 'hello', post)
+  await postWhatsAppTemplate('phone-test', testCredentials, 'recipient-test', 'hello_world', 'en_US', [], post)
+  assert.equal(requests.length, 2)
+  for (const request of requests) {
+    assert.equal(request[2].params.appsecret_proof, createAppSecretProof(testCredentials))
+    assert.doesNotMatch(JSON.stringify(request[1]), /test-token|test-app-secret|appsecret_proof/i)
+  }
 })
 
 test('rejects invalid template language before calling Meta', async () => {
   let called = false
-  await assert.rejects(postWhatsAppTemplate('phone-test', 'test-token', 'recipient-test', 'hello_world', 'english', [], async () => { called = true }), (error) => error.failure.code === 'INVALID_TEMPLATE_REQUEST')
+  await assert.rejects(postWhatsAppTemplate('phone-test', testCredentials, 'recipient-test', 'hello_world', 'english', [], async () => { called = true }), (error) => error.failure.code === 'INVALID_TEMPLATE_REQUEST')
   assert.equal(called, false)
 })
 
@@ -109,7 +143,7 @@ test('sanitizes provider timeout, Meta 190, and HTTP 429 failures', async () => 
     [{ code: 'ERR_BAD_REQUEST', response: { status: 429, data: { error: { code: 4, message: 'rate limited private body' } } } }, 'META_4', 429]
   ]
   for (const [providerError, code, status] of cases) {
-    await assert.rejects(postWhatsAppText('phone-test', 'test-token', 'recipient-test', 'private body', async () => { throw providerError }), (error) => {
+    await assert.rejects(postWhatsAppText('phone-test', testCredentials, 'recipient-test', 'private body', async () => { throw providerError }), (error) => {
       assert.ok(error instanceof WhatsAppProviderError)
       assert.equal(error.failure.code, code)
       assert.equal(error.failure.status, status)
@@ -120,7 +154,7 @@ test('sanitizes provider timeout, Meta 190, and HTTP 429 failures', async () => 
 })
 
 test('rejects a non-JSON provider response as sanitized failure', async () => {
-  await assert.rejects(postWhatsAppText('phone-test', 'test-token', 'recipient-test', 'text', async () => ({ data: '<html>bad gateway</html>' })), (error) => {
+  await assert.rejects(postWhatsAppText('phone-test', testCredentials, 'recipient-test', 'text', async () => ({ data: '<html>bad gateway</html>' })), (error) => {
     assert.equal(error.failure.code, 'INVALID_PROVIDER_RESPONSE')
     assert.doesNotMatch(error.message, /html|gateway/i)
     return true
@@ -191,7 +225,7 @@ test('webhook processing failure returns 500 for provider retry without leaking 
 
 test('rejects invalid template payload before calling Meta', async () => {
   let called = false
-  await assert.rejects(postWhatsAppTemplate('phone-test', 'test-token', 'recipient-test', '../bad', 'invalid', [], async () => { called = true }), (error) => {
+  await assert.rejects(postWhatsAppTemplate('phone-test', testCredentials, 'recipient-test', '../bad', 'invalid', [], async () => { called = true }), (error) => {
     assert.ok(error instanceof WhatsAppProviderError)
     assert.equal(error.failure.code, 'INVALID_TEMPLATE_REQUEST')
     return true

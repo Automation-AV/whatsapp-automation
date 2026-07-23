@@ -17,11 +17,14 @@ export async function sendWhatsAppMessage(companyId: string, to: string, message
   if (!canSendOutbound(flags)) throw new Error('Pilot outbound messaging is disabled')
   const secrets = await getIntegrationSecrets(companyId)
   const config = company.integrations?.whatsapp
-  if (!config?.enabled || !secrets.whatsappAccessToken || !config?.phoneNumberId) throw new Error('WhatsApp integration is not configured')
+  if (!config?.enabled || !secrets.whatsappAccessToken || !secrets.whatsappAppSecret || !config?.phoneNumberId) throw new Error('WhatsApp integration is not configured')
 
   functionsLog('whatsapp_outbound_attempt', { companyId, correlationId })
   try {
-    const response = await postWhatsAppText(config.phoneNumberId, secrets.whatsappAccessToken, to, message)
+    const response = await postWhatsAppText(config.phoneNumberId, {
+      accessToken: secrets.whatsappAccessToken,
+      appSecret: secrets.whatsappAppSecret
+    }, to, message)
     const providerMessageId = response?.messages?.[0]?.id ?? null
     await persistOutboundMessage(companyId, config.phoneNumberId, to, providerMessageId, message, correlationId)
     functionsLog('whatsapp_outbound_success', { companyId, correlationId, providerMessageId })
@@ -44,11 +47,14 @@ export async function sendWhatsAppTemplate(companyId: string, to: string, templa
   if (!canSendOutbound(flags)) throw new Error('Pilot outbound messaging is disabled')
   const secrets = await getIntegrationSecrets(companyId)
   const config = company.integrations?.whatsapp
-  if (!config?.enabled || !secrets.whatsappAccessToken || !config?.phoneNumberId) throw new Error('WhatsApp integration is not configured')
+  if (!config?.enabled || !secrets.whatsappAccessToken || !secrets.whatsappAppSecret || !config?.phoneNumberId) throw new Error('WhatsApp integration is not configured')
   const { postWhatsAppTemplate } = await import('./whatsappProvider')
   functionsLog('whatsapp_outbound_attempt', { companyId, correlationId, messageType: 'template' })
   try {
-    const response = await postWhatsAppTemplate(config.phoneNumberId, secrets.whatsappAccessToken, to, templateName, languageCode, components)
+    const response = await postWhatsAppTemplate(config.phoneNumberId, {
+      accessToken: secrets.whatsappAccessToken,
+      appSecret: secrets.whatsappAppSecret
+    }, to, templateName, languageCode, components)
     functionsLog('whatsapp_outbound_success', { companyId, correlationId, messageType: 'template', providerMessageId: response?.messages?.[0]?.id ?? null })
     functionsLog('meta_metric', metaMetric('meta_messages_sent', { companyId, messageType: 'template', outcome: 'accepted', durationMs: Date.now() - startedAt }))
     return response
