@@ -1,0 +1,125 @@
+import {
+  createUserWithEmailAndPassword,
+  getRedirectResult,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithRedirect,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth'
+
+import { auth } from './firebaseClient'
+import { postJson } from './apiClient'
+
+const googleProvider = new GoogleAuthProvider()
+
+/**
+ * Inicia el acceso mediante Google usando redirección.
+ *
+ * El navegador sale temporalmente de la aplicación y, después de aceptar
+ * el acceso con Google, Firebase devuelve al usuario a la aplicación.
+ */
+export async function signInWithGoogle(): Promise<void> {
+  try {
+    await signInWithRedirect(auth, googleProvider)
+  } catch (error) {
+    console.error('Error iniciando sesión con Google:', error)
+    throw error
+  }
+}
+
+/**
+ * Recupera el resultado después de que Google devuelve al usuario
+ * a la aplicación.
+ *
+ * Cuando existe un usuario en el resultado, se ejecuta el onboarding
+ * para crear o recuperar su configuración empresarial.
+ */
+export async function completeGoogleRedirect(): Promise<User | null> {
+  try {
+    const result = await getRedirectResult(auth)
+
+    if (!result?.user) {
+      return null
+    }
+
+    const name =
+      result.user.displayName?.trim() ||
+      result.user.email?.split('@')[0] ||
+      'Usuario'
+
+    await postJson('onboardUser', { name })
+
+    return result.user
+  } catch (error) {
+    console.error('Error completando la redirección de Google:', error)
+    throw error
+  }
+}
+
+/**
+ * Inicia sesión con correo electrónico y contraseña.
+ */
+export async function loginWithEmail(
+  email: string,
+  password: string,
+): Promise<User> {
+  try {
+    const result = await signInWithEmailAndPassword(auth, email, password)
+    return result.user
+  } catch (error) {
+    console.error('Error iniciando sesión con correo:', error)
+    throw error
+  }
+}
+
+/**
+ * Registra un usuario con correo y contraseña y ejecuta su onboarding.
+ */
+export async function registerWithEmail(
+  email: string,
+  password: string,
+  name: string,
+): Promise<User> {
+  try {
+    const result = await createUserWithEmailAndPassword(
+      auth,
+      email,
+      password,
+    )
+
+    await updateProfile(result.user, {
+      displayName: name,
+    })
+
+    await postJson('onboardUser', { name })
+
+    return result.user
+  } catch (error) {
+    console.error('Error registrando usuario:', error)
+    throw error
+  }
+}
+
+/**
+ * Escucha los cambios en el estado de autenticación.
+ */
+export function subscribeAuthState(
+  callback: (user: User | null) => void,
+) {
+  return onAuthStateChanged(auth, callback)
+}
+
+/**
+ * Cierra la sesión del usuario actual.
+ */
+export async function logout(): Promise<void> {
+  try {
+    await signOut(auth)
+  } catch (error) {
+    console.error('Error cerrando sesión:', error)
+    throw error
+  }
+}
