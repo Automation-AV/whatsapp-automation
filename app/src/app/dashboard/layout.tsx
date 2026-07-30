@@ -1,7 +1,7 @@
-import React from 'react'
+import AppShell from '@/components/shell/AppShell'
 
 export const metadata = {
-  title: 'Dashboard Asistente IA',
+  title: 'Dashboard | AVA OS',
 }
 
 export default function DashboardLayout({
@@ -9,9 +9,5 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 antialiased">
-      {children}
-    </div>
-  )
+  return <AppShell>{children}</AppShell>
 }

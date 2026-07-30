@@ -1,8 +1,9 @@
 import React from 'react'
-import "./globals.css";
+import './globals.css'
 
 export const metadata = {
-  title: 'BuildAI - Dashboard',
+  title: 'AVA OS - Dashboard',
+  description: 'Plataforma de automatización e inteligencia artificial',
 }
 
 export default function RootLayout({
@@ -12,7 +13,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es">
-      <body className="bg-[#020617] text-slate-100 antialiased">
+      <body className="min-h-screen bg-ava-background text-ava-text antialiased">
         {children}
       </body>
     </html>

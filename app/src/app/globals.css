@@ -1,24 +1,1097 @@
+@import "../styles/tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Estilos globales para tu SaaS oscuro con acento esmeralda */
-
-body {
-    background-color: #020617;
-    /* Slate 950 profundo */
-    color: #f8fafc;
-    /* Gris claro premium */
-    font-feature-settings: "rlig" 1, "calt" 1;
+* {
+  box-sizing: border-box;
 }
 
+html {
+  min-height: 100%;
+  background: var(--ava-background);
+}
 
-/* Clases de utilidad personalizadas por si las necesitas */
+body {
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(
+      circle at 18% -10%,
+      rgba(139, 92, 246, 0.18),
+      transparent 30%
+    ),
+    radial-gradient(
+      circle at 92% 8%,
+      rgba(34, 211, 238, 0.12),
+      transparent 26%
+    ),
+    linear-gradient(
+      180deg,
+      var(--ava-background-elevated) 0%,
+      var(--ava-background) 48%,
+      #03050d 100%
+    );
+  color: var(--ava-text);
+  font-feature-settings:
+    "rlig" 1,
+    "calt" 1;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.4);
+  color: #ffffff;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ava-background);
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--ava-background);
+  border-radius: 999px;
+  background: var(--ava-border-strong);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ava-text-muted);
+}
+
+@layer components {
+  .ava-shell {
+    position: relative;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background: linear-gradient(
+      135deg,
+      rgba(139, 92, 246, 0.025),
+      transparent 42%
+    );
+    color: var(--ava-text);
+  }
+
+  .ava-shell::before {
+    content: "";
+    position: fixed;
+    z-index: 0;
+    top: -180px;
+    left: 18%;
+    width: 520px;
+    height: 520px;
+    pointer-events: none;
+    border-radius: 999px;
+    background: rgba(139, 92, 246, 0.1);
+    filter: blur(120px);
+  }
+
+  .ava-shell::after {
+    content: "";
+    position: fixed;
+    z-index: 0;
+    right: -160px;
+    bottom: -220px;
+    width: 540px;
+    height: 540px;
+    pointer-events: none;
+    border-radius: 999px;
+    background: rgba(34, 211, 238, 0.07);
+    filter: blur(130px);
+  }
+
+  .ava-sidebar {
+    border-right: 1px solid rgba(53, 71, 111, 0.55);
+    background: linear-gradient(
+      180deg,
+      rgba(11, 18, 36, 0.98),
+      rgba(5, 8, 22, 0.98)
+    );
+    box-shadow: 24px 0 80px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(24px);
+  }
+
+  .ava-sidebar-header {
+    border-bottom: 1px solid rgba(53, 71, 111, 0.48);
+    background: linear-gradient(
+      135deg,
+      rgba(139, 92, 246, 0.08),
+      transparent 60%
+    );
+  }
+
+  .ava-brand-mark {
+    border: 1px solid rgba(167, 139, 250, 0.34);
+    background: linear-gradient(
+      135deg,
+      rgba(139, 92, 246, 0.34),
+      rgba(34, 211, 238, 0.15)
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 14px 34px rgba(139, 92, 246, 0.2);
+  }
+
+  .ava-nav-item {
+    border: 1px solid transparent;
+    color: var(--ava-text-secondary);
+    transition:
+      color 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease,
+      transform 180ms ease;
+  }
+
+  .ava-nav-item:hover {
+    border-color: rgba(53, 71, 111, 0.65);
+    background: rgba(23, 36, 64, 0.72);
+    color: var(--ava-text);
+    transform: translateX(2px);
+  }
+
+  .ava-nav-active {
+    border: 1px solid rgba(139, 92, 246, 0.34);
+    background: linear-gradient(
+      90deg,
+      rgba(139, 92, 246, 0.2),
+      rgba(34, 211, 238, 0.07)
+    );
+    color: #ddd6fe;
+    box-shadow:
+      inset 3px 0 0 var(--ava-primary),
+      0 10px 28px rgba(139, 92, 246, 0.08);
+  }
+
+  .ava-system-card {
+    border: 1px solid rgba(53, 71, 111, 0.64);
+    background: linear-gradient(
+      145deg,
+      rgba(16, 26, 47, 0.92),
+      rgba(11, 18, 36, 0.86)
+    );
+    box-shadow: var(--ava-shadow-md);
+  }
+
+  .ava-topbar {
+    border-bottom: 1px solid rgba(53, 71, 111, 0.5);
+    background: rgba(5, 8, 22, 0.78);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(24px);
+  }
+
+  .ava-topbar-control {
+    border: 1px solid rgba(53, 71, 111, 0.62);
+    background: rgba(16, 26, 47, 0.72);
+    color: var(--ava-text-secondary);
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease,
+      color 180ms ease,
+      transform 180ms ease;
+  }
+
+  .ava-topbar-control:hover {
+    border-color: rgba(139, 92, 246, 0.55);
+    background: rgba(23, 36, 64, 0.96);
+    color: var(--ava-text);
+    transform: translateY(-1px);
+  }
+
+  .ava-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .card-premium {
+    border: 1px solid rgba(53, 71, 111, 0.62);
+    border-radius: 1.5rem;
+    background: linear-gradient(
+      145deg,
+      rgba(16, 26, 47, 0.92),
+      rgba(11, 18, 36, 0.84)
+    );
+    box-shadow: var(--ava-shadow-md);
+    backdrop-filter: blur(18px);
+  }
+}
+
+/* =========================================================
+   AVA OS — AURORA THEME
+   UI-010 · Enterprise AI Visual System
+   ========================================================= */
+
+:root {
+  --ava-background: #06141a;
+  --ava-surface: #0b2028;
+  --ava-panel: #102d37;
+  --ava-panel-hover: #163b46;
+
+  --ava-border: rgba(69, 240, 225, 0.14);
+
+  --ava-primary: #18e0d3;
+  --ava-primary-hover: #38f3e7;
+  --ava-secondary: #43bfff;
+  --ava-accent: #79fff4;
+
+  --ava-success: #39e58c;
+  --ava-warning: #f4c95d;
+  --ava-danger: #fb7185;
+
+  --ava-text: #f4fcfe;
+  --ava-text-secondary: #a5c1ca;
+  --ava-text-muted: #718f99;
+
+  --ava-shadow-sm: 0 10px 30px rgba(0, 0, 0, 0.18);
+
+  --ava-shadow-md: 0 24px 70px rgba(0, 0, 0, 0.3);
+
+  --ava-shadow-glow:
+    0 0 0 1px rgba(24, 224, 211, 0.08), 0 22px 70px rgba(3, 28, 34, 0.48),
+    0 0 46px rgba(24, 224, 211, 0.08);
+}
+
+html {
+  background: var(--ava-background);
+}
+
+body {
+  background:
+    radial-gradient(
+      circle at 18% 0%,
+      rgba(24, 224, 211, 0.08),
+      transparent 32rem
+    ),
+    radial-gradient(
+      circle at 88% 12%,
+      rgba(67, 191, 255, 0.07),
+      transparent 34rem
+    ),
+    linear-gradient(180deg, #06141a 0%, #071820 45%, #06141a 100%);
+
+  color: var(--ava-text);
+}
+
+::selection {
+  background: rgba(24, 224, 211, 0.28);
+  color: #f7ffff;
+}
+
+.ava-shell {
+  min-height: 100vh;
+
+  background:
+    radial-gradient(
+      circle at 18% 8%,
+      rgba(24, 224, 211, 0.075),
+      transparent 34rem
+    ),
+    radial-gradient(
+      circle at 82% 10%,
+      rgba(67, 191, 255, 0.055),
+      transparent 32rem
+    ),
+    var(--ava-background);
+}
+
+.ava-sidebar {
+  border-right: 1px solid rgba(69, 240, 225, 0.12);
+
+  background: linear-gradient(
+    180deg,
+    rgba(8, 29, 36, 0.97),
+    rgba(5, 18, 24, 0.98)
+  );
+
+  box-shadow: 24px 0 80px rgba(0, 0, 0, 0.2);
+
+  backdrop-filter: blur(28px);
+}
+
+.ava-sidebar-header {
+  border-bottom: 1px solid rgba(69, 240, 225, 0.1);
+}
+
+.ava-topbar {
+  border-bottom: 1px solid rgba(69, 240, 225, 0.1);
+
+  background: linear-gradient(
+    90deg,
+    rgba(6, 20, 26, 0.88),
+    rgba(8, 29, 36, 0.82)
+  );
+
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.16);
+
+  backdrop-filter: blur(24px);
+}
+
+.ava-brand-mark {
+  border: 1px solid rgba(69, 240, 225, 0.28);
+
+  background: linear-gradient(
+    145deg,
+    rgba(24, 224, 211, 0.26),
+    rgba(67, 191, 255, 0.12)
+  );
+
+  color: #bffff9;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 28px rgba(24, 224, 211, 0.16);
+}
+
+.ava-nav-item {
+  color: var(--ava-text-secondary);
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    transform 180ms ease;
+}
+
+.ava-nav-item:hover {
+  color: var(--ava-text);
+
+  background: linear-gradient(
+    90deg,
+    rgba(24, 224, 211, 0.09),
+    rgba(67, 191, 255, 0.035)
+  );
+
+  transform: translateX(2px);
+}
+
+.ava-nav-active {
+  border: 1px solid rgba(24, 224, 211, 0.2);
+
+  color: #c8fffb;
+
+  background: linear-gradient(
+    90deg,
+    rgba(24, 224, 211, 0.16),
+    rgba(67, 191, 255, 0.07)
+  );
+
+  box-shadow:
+    inset 3px 0 0 rgba(24, 224, 211, 0.9),
+    0 12px 35px rgba(0, 0, 0, 0.13),
+    0 0 26px rgba(24, 224, 211, 0.045);
+}
+
+.ava-topbar-control {
+  border: 1px solid rgba(69, 240, 225, 0.12);
+
+  background: rgba(13, 40, 49, 0.66);
+
+  color: var(--ava-text-secondary);
+
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.ava-topbar-control:hover {
+  border-color: rgba(24, 224, 211, 0.28);
+
+  background: rgba(20, 58, 68, 0.78);
+
+  color: var(--ava-text);
+
+  box-shadow: 0 0 25px rgba(24, 224, 211, 0.07);
+}
+
+.ava-system-card {
+  border: 1px solid rgba(24, 224, 211, 0.13);
+
+  background: linear-gradient(
+    145deg,
+    rgba(18, 49, 60, 0.72),
+    rgba(8, 26, 33, 0.86)
+  );
+
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
 
 .card-premium {
-    background-color: rgba(15, 23, 42, 0.8);
-    /* Slate 900 con opacidad */
-    border: 1px solid #1e293b;
-    /* Borde sutil */
-    border-radius: 1rem;
+  border-color: rgba(69, 240, 225, 0.14);
+
+  background: linear-gradient(
+    145deg,
+    rgba(14, 43, 52, 0.92),
+    rgba(7, 24, 31, 0.88)
+  );
+
+  box-shadow: var(--ava-shadow-glow);
+}
+
+/* =========================================================
+   AVA OS — PREMIUM EXPERIENCE
+   UI-012A · Aurora Background Engine
+   UI-012B · Glass System 2.0
+   UI-012C · Motion + Premium Controls
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   Premium visual tokens
+   --------------------------------------------------------- */
+
+:root {
+  --ava-aurora-primary: rgba(24, 224, 211, 0.13);
+  --ava-aurora-secondary: rgba(67, 191, 255, 0.11);
+  --ava-aurora-success: rgba(57, 229, 140, 0.06);
+
+  --ava-grid-line: rgba(105, 241, 231, 0.026);
+  --ava-grid-highlight: rgba(105, 241, 231, 0.05);
+
+  --ava-glass-surface: rgba(11, 32, 40, 0.72);
+  --ava-glass-surface-strong: rgba(14, 42, 51, 0.88);
+  --ava-glass-border: rgba(101, 244, 233, 0.13);
+  --ava-glass-border-hover: rgba(101, 244, 233, 0.32);
+
+  --ava-glow-primary: rgba(24, 224, 211, 0.18);
+  --ava-glow-secondary: rgba(67, 191, 255, 0.12);
+
+  --ava-ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --ava-duration-fast: 180ms;
+  --ava-duration-normal: 320ms;
+  --ava-duration-slow: 700ms;
+}
+
+/* ---------------------------------------------------------
+   Aurora background
+   --------------------------------------------------------- */
+
+body {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/*
+ * Layer 1:
+ * ambient aurora lights
+ */
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  content: "";
+
+  background:
+    radial-gradient(
+      ellipse 52rem 38rem at 8% -8%,
+      var(--ava-aurora-primary),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 48rem 38rem at 102% 6%,
+      var(--ava-aurora-secondary),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 40rem 30rem at 46% 108%,
+      var(--ava-aurora-success),
+      transparent 72%
+    );
+
+  filter: saturate(115%);
+  animation: ava-aurora-drift 18s ease-in-out infinite alternate;
+}
+
+/*
+ * Layer 2:
+ * subtle technological grid + vignette
+ */
+body::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+
+  background-image:
+    linear-gradient(var(--ava-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ava-grid-line) 1px, transparent 1px),
+    radial-gradient(
+      circle at center,
+      transparent 25%,
+      rgba(2, 10, 14, 0.32) 100%
+    );
+
+  background-size:
+    72px 72px,
+    72px 72px,
+    100% 100%;
+
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.72),
+    rgba(0, 0, 0, 0.24) 70%,
+    transparent
+  );
+
+  opacity: 0.8;
+}
+
+/* ---------------------------------------------------------
+   Optional ambient decoration utilities
+   --------------------------------------------------------- */
+
+.ava-ambient-orb {
+  position: absolute;
+  width: 20rem;
+  height: 20rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(100px);
+  opacity: 0.18;
+  animation: ava-orb-float 12s ease-in-out infinite alternate;
+}
+
+.ava-ambient-orb-primary {
+  background: var(--ava-primary);
+}
+
+.ava-ambient-orb-secondary {
+  background: var(--ava-secondary);
+  animation-delay: -4s;
+}
+
+.ava-noise-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.018;
+
+  background-image: repeating-radial-gradient(
+    circle at 0 0,
+    transparent 0,
+    rgba(255, 255, 255, 0.6) 1px,
+    transparent 2px
+  );
+
+  background-size: 5px 5px;
+}
+
+/* ---------------------------------------------------------
+   Glass System 2.0
+   --------------------------------------------------------- */
+
+.ava-glass {
+  position: relative;
+  overflow: hidden;
+
+  border: 1px solid var(--ava-glass-border);
+
+  background: linear-gradient(
+    145deg,
+    rgba(18, 54, 64, 0.72),
+    rgba(7, 24, 31, 0.86)
+  );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    inset 0 -1px 0 rgba(24, 224, 211, 0.025),
+    0 22px 65px rgba(0, 0, 0, 0.24);
+
+  backdrop-filter: blur(22px) saturate(125%);
+
+  -webkit-backdrop-filter: blur(22px) saturate(125%);
+}
+
+.ava-glass::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.055),
+    transparent 24%,
+    transparent 76%,
+    rgba(24, 224, 211, 0.02)
+  );
+
+  opacity: 0.76;
+}
+
+.ava-glass-interactive {
+  transition:
+    transform var(--ava-duration-normal) var(--ava-ease-premium),
+    border-color var(--ava-duration-normal) ease,
+    box-shadow var(--ava-duration-normal) ease,
+    background-color var(--ava-duration-normal) ease;
+}
+
+.ava-glass-interactive:hover {
+  border-color: var(--ava-glass-border-hover);
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.065),
+    0 26px 72px rgba(0, 0, 0, 0.29),
+    0 0 40px var(--ava-glow-primary);
+
+  transform: translateY(-4px);
+}
+
+.ava-glass-strong {
+  border: 1px solid rgba(101, 244, 233, 0.17);
+
+  background: linear-gradient(
+    145deg,
+    rgba(18, 55, 65, 0.92),
+    rgba(7, 24, 31, 0.94)
+  );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 30px 90px rgba(0, 0, 0, 0.34),
+    0 0 48px rgba(24, 224, 211, 0.05);
+
+  backdrop-filter: blur(26px) saturate(128%);
+
+  -webkit-backdrop-filter: blur(26px) saturate(128%);
+}
+
+/* Card illumination line */
+
+.ava-card-highlight {
+  position: relative;
+}
+
+.ava-card-highlight::after {
+  position: absolute;
+  top: 0;
+  left: 12%;
+  width: 76%;
+  height: 1px;
+  pointer-events: none;
+  content: "";
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(120, 255, 245, 0.38),
+    transparent
+  );
+
+  opacity: 0.52;
+}
+
+/* ---------------------------------------------------------
+   Premium buttons
+   --------------------------------------------------------- */
+
+.ava-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+
+  min-height: 2.8rem;
+  padding: 0.75rem 1.25rem;
+
+  border-radius: 1rem;
+  border: 1px solid transparent;
+
+  font-weight: 650;
+  letter-spacing: -0.01em;
+
+  transition:
+    transform var(--ava-duration-fast) var(--ava-ease-premium),
+    border-color var(--ava-duration-fast) ease,
+    box-shadow var(--ava-duration-normal) ease,
+    background-color var(--ava-duration-fast) ease,
+    color var(--ava-duration-fast) ease;
+}
+
+.ava-button::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+
+  background: linear-gradient(
+    115deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.14) 46%,
+    transparent 72%
+  );
+
+  transform: translateX(-140%);
+  transition: transform 650ms var(--ava-ease-premium);
+}
+
+.ava-button:hover::before {
+  transform: translateX(140%);
+}
+
+.ava-button:hover {
+  transform: translateY(-2px);
+}
+
+.ava-button:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.ava-button:focus-visible {
+  outline: none;
+
+  box-shadow:
+    0 0 0 3px rgba(24, 224, 211, 0.22),
+    0 0 30px rgba(24, 224, 211, 0.12);
+}
+
+.ava-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+}
+
+.ava-button-primary {
+  border-color: rgba(116, 255, 245, 0.34);
+
+  background: linear-gradient(110deg, #18cfc5 0%, #16e1d4 48%, #37bff3 110%);
+
+  color: #031518;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 12px 32px rgba(24, 224, 211, 0.18),
+    0 0 0 1px rgba(24, 224, 211, 0.06);
+}
+
+.ava-button-primary:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    0 18px 42px rgba(24, 224, 211, 0.26),
+    0 0 38px rgba(24, 224, 211, 0.16);
+}
+
+.ava-button-secondary {
+  border-color: rgba(101, 244, 233, 0.2);
+
+  background: linear-gradient(
+    145deg,
+    rgba(22, 62, 72, 0.86),
+    rgba(11, 38, 47, 0.9)
+  );
+
+  color: var(--ava-text);
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 12px 30px rgba(0, 0, 0, 0.18);
+}
+
+.ava-button-secondary:hover {
+  border-color: rgba(101, 244, 233, 0.4);
+
+  background: linear-gradient(
+    145deg,
+    rgba(26, 76, 86, 0.9),
+    rgba(12, 45, 54, 0.94)
+  );
+
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.24),
+    0 0 28px rgba(24, 224, 211, 0.08);
+}
+
+.ava-button-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ava-text-secondary);
+}
+
+.ava-button-ghost:hover {
+  border-color: rgba(101, 244, 233, 0.12);
+
+  background: rgba(24, 224, 211, 0.07);
+
+  color: var(--ava-text);
+}
+
+.ava-button-danger {
+  border-color: rgba(251, 113, 133, 0.2);
+
+  background: rgba(251, 113, 133, 0.09);
+
+  color: #fda4af;
+}
+
+.ava-button-danger:hover {
+  border-color: rgba(251, 113, 133, 0.4);
+
+  background: rgba(251, 113, 133, 0.15);
+
+  box-shadow: 0 14px 32px rgba(251, 113, 133, 0.1);
+}
+
+/* ---------------------------------------------------------
+   Motion Engine
+   --------------------------------------------------------- */
+
+.ava-enter {
+  animation: ava-enter 650ms var(--ava-ease-premium) both;
+}
+
+.ava-enter-delay-1 {
+  animation-delay: 80ms;
+}
+
+.ava-enter-delay-2 {
+  animation-delay: 150ms;
+}
+
+.ava-enter-delay-3 {
+  animation-delay: 220ms;
+}
+
+.ava-enter-delay-4 {
+  animation-delay: 290ms;
+}
+
+.ava-soft-pulse {
+  animation: ava-soft-pulse 3.2s ease-in-out infinite;
+}
+
+.ava-status-pulse {
+  position: relative;
+}
+
+.ava-status-pulse::after {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  content: "";
+
+  border: 1px solid rgba(57, 229, 140, 0.34);
+
+  animation: ava-status-ring 2.2s ease-out infinite;
+}
+
+/* ---------------------------------------------------------
+   KPI effects
+   --------------------------------------------------------- */
+
+.ava-kpi-value {
+  background: linear-gradient(
+    100deg,
+    var(--ava-text) 8%,
+    #bffef8 58%,
+    #8edfff 108%
+  );
+
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+
+  text-shadow: 0 0 32px rgba(24, 224, 211, 0.08);
+}
+
+.ava-icon-surface {
+  border: 1px solid rgba(101, 244, 233, 0.21);
+
+  background: linear-gradient(
+    145deg,
+    rgba(24, 224, 211, 0.17),
+    rgba(67, 191, 255, 0.08)
+  );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.2),
+    0 0 26px rgba(24, 224, 211, 0.07);
+}
+
+/* ---------------------------------------------------------
+   Scrollbar
+   --------------------------------------------------------- */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(67, 191, 255, 0.42) rgba(8, 28, 35, 0.45);
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(8, 28, 35, 0.45);
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid rgba(8, 28, 35, 0.72);
+
+  border-radius: 9999px;
+
+  background: linear-gradient(
+    180deg,
+    rgba(24, 224, 211, 0.66),
+    rgba(67, 191, 255, 0.54)
+  );
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(56, 243, 231, 0.82),
+    rgba(83, 202, 255, 0.74)
+  );
+}
+
+/* ---------------------------------------------------------
+   Keyframes
+   --------------------------------------------------------- */
+
+@keyframes ava-aurora-drift {
+  0% {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(1%, 1.2%, 0) scale(1.035);
+  }
+
+  100% {
+    transform: translate3d(2%, -0.5%, 0) scale(1.02);
+  }
+}
+
+@keyframes ava-orb-float {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  to {
+    transform: translate3d(18px, -22px, 0) scale(1.08);
+  }
+}
+
+@keyframes ava-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ava-soft-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    filter: brightness(1);
+  }
+
+  50% {
+    opacity: 1;
+    filter: brightness(1.16);
+  }
+}
+
+@keyframes ava-status-ring {
+  0% {
+    opacity: 0.62;
+    transform: scale(0.76);
+  }
+
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+/* ---------------------------------------------------------
+   Accessibility
+   --------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 768px) {
+  body::after {
+    background-size:
+      48px 48px,
+      48px 48px,
+      100% 100%;
+
+    opacity: 0.52;
+  }
+
+  .ava-glass-interactive:hover {
+    transform: none;
+  }
+}
+
+/* =========================================================
+   AVA OS — AURORA VISIBILITY FIX
+   ========================================================= */
+
+html {
+  min-height: 100%;
+  background: #020b10;
+}
+
+body {
+  min-height: 100vh;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+body::before {
+  z-index: -2;
+  opacity: 1;
+}
+
+body::after {
+  z-index: -1;
+  opacity: 0.72;
+}
+
+main.bg-ava-background,
+.min-h-screen.bg-ava-background {
+  background-color: transparent !important;
+}
+
+@media (max-width: 768px) {
+  body::before {
+    opacity: 0.82;
+  }
+
+  body::after {
+    opacity: 0.46;
+  }
 }

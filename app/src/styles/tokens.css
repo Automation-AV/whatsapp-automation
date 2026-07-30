@@ -1,0 +1,47 @@
+:root {
+  color-scheme: dark;
+
+  --ava-background: #050816;
+  --ava-background-elevated: #080d1d;
+
+  --ava-surface: #0b1224;
+  --ava-surface-elevated: #101a31;
+
+  --ava-panel: #101a2f;
+  --ava-panel-hover: #172440;
+  --ava-panel-soft: rgba(16, 26, 47, 0.72);
+
+  --ava-border: #263454;
+  --ava-border-strong: #35476f;
+
+  --ava-primary: #8b5cf6;
+  --ava-primary-hover: #a78bfa;
+  --ava-primary-soft: rgba(139, 92, 246, 0.14);
+
+  --ava-secondary: #22d3ee;
+  --ava-secondary-soft: rgba(34, 211, 238, 0.12);
+
+  --ava-accent: #f59e0b;
+  --ava-success: #22c55e;
+  --ava-warning: #f59e0b;
+  --ava-danger: #f43f5e;
+
+  --ava-text: #f8fafc;
+  --ava-text-secondary: #a8b3cf;
+  --ava-text-muted: #687593;
+
+  --ava-shadow-sm:
+    0 1px 2px rgba(0, 0, 0, 0.22);
+
+  --ava-shadow-md:
+    0 16px 40px rgba(0, 0, 0, 0.24);
+
+  --ava-shadow-lg:
+    0 28px 80px rgba(0, 0, 0, 0.36);
+
+  --ava-glow-primary:
+    0 0 42px rgba(139, 92, 246, 0.18);
+
+  --ava-glow-secondary:
+    0 0 42px rgba(34, 211, 238, 0.14);
+}
