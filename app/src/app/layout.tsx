@@ -1,4 +1,7 @@
 import React from 'react'
+
+import RouteAuthBoundary from '@/components/RouteAuthBoundary'
+
 import './globals.css'
 
 export const metadata = {
@@ -14,7 +17,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="min-h-screen bg-ava-background text-ava-text antialiased">
-        {children}
+        <RouteAuthBoundary>{children}</RouteAuthBoundary>
       </body>
     </html>
   )

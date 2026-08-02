@@ -1,12 +1,6 @@
 import { getApps, initializeApp } from 'firebase/app'
-import {
-  connectAuthEmulator,
-  getAuth,
-} from 'firebase/auth'
-import {
-  connectFirestoreEmulator,
-  getFirestore,
-} from 'firebase/firestore'
+import { connectAuthEmulator, getAuth } from 'firebase/auth'
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -26,7 +20,7 @@ export const auth = getAuth(app)
 export const db = getFirestore(app)
 
 const useFirebaseEmulators =
-  process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === 'true'
+  process.env.NEXT_PUBLIC_USE_EMULATORS === 'true'
 
 if (useFirebaseEmulators) {
   try {

@@ -1,6 +1,6 @@
 {
   "projects": {
-    "default": "demo-whatsapp-development",
+    "default": "aut-whatsapp-staging",
     "staging": "aut-whatsapp-staging"
   }
 }

@@ -1,22 +1,53 @@
 'use client'
 
-import { useState } from 'react'
-import { registerWithEmail } from '@/lib/auth'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+
+import { useAuthState } from '@/hooks/useAuth'
+import {
+  getAuthErrorMessage,
+  registerWithEmail,
+} from '@/lib/auth'
 
 export default function RegisterPage() {
+  const router = useRouter()
+  const { user, loading: authLoading } = useAuthState()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!authLoading && user && !submitting) {
+      router.replace('/dashboard')
+    }
+  }, [authLoading, router, submitting, user])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+
+    setError('')
+    setSubmitting(true)
+
     try {
-      await registerWithEmail(email, password, name)
-    } catch (err) {
-      setError('Ocurrió un error al registrar el usuario.')
-      console.error(err)
+      await registerWithEmail(email, password, name.trim())
+      router.replace('/dashboard')
+    } catch (registerError) {
+      setError(getAuthErrorMessage(registerError, 'register'))
+      setSubmitting(false)
+      console.error(registerError)
     }
+  }
+
+  if (authLoading || (user && !submitting)) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 p-8 text-slate-100">
+        <p className="text-sm text-slate-400">
+          Comprobando sesión...
+        </p>
+      </main>
+    )
   }
 
   return (
@@ -31,6 +62,8 @@ export default function RegisterPage() {
               className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              disabled={submitting}
+              autoComplete="name"
               required
             />
           </div>
@@ -41,6 +74,8 @@ export default function RegisterPage() {
               className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              disabled={submitting}
+              autoComplete="email"
               required
             />
           </div>
@@ -51,12 +86,19 @@ export default function RegisterPage() {
               className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              disabled={submitting}
+              autoComplete="new-password"
+              minLength={6}
               required
             />
           </div>
           {error ? <p className="text-sm text-rose-400">{error}</p> : null}
-          <button className="w-full rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400">
-            Registrar
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitting ? 'Creando cuenta...' : 'Registrar'}
           </button>
         </form>
       </div>
