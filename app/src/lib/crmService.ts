@@ -1,6 +1,43 @@
 import { postJson } from './apiClient'
 
-export async function createLead(lead: any) { return postJson('crm/createLead', { lead }) }
-export async function updateLead(leadId: string, data: any) { return postJson('crm/updateLead', { leadId, ...data }) }
-export async function fetchLeads() { return postJson('crm/listLeads', {}) }
-export async function fetchLeadById(leadId: string) { return postJson('crm/getLead', { leadId }) }
+export interface CrmLead {
+  id: string
+  name: string
+  email?: string
+  phone?: string
+  status?: string
+  source?: string
+}
+
+export interface CreateLeadInput {
+  name: string
+  email?: string
+  phone?: string
+  source?: string
+}
+
+export async function createLead(lead: CreateLeadInput) {
+  return postJson('createLeadFunction', { lead })
+}
+
+export async function updateLead(
+  leadId: string,
+  data: Partial<Omit<CrmLead, 'id'>>,
+) {
+  return postJson('updateLeadFunction', {
+    leadId,
+    ...data,
+  })
+}
+
+export async function fetchLeads(): Promise<CrmLead[]> {
+  return postJson('listLeadsFunction', {}) as Promise<CrmLead[]>
+}
+
+export async function fetchLeadById(
+  clientId: string,
+) {
+  return postJson('getClientFunction', {
+    clientId,
+  })
+}

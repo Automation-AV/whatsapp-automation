@@ -20,8 +20,7 @@ export const regionalFunctionsWithMetaSecrets =
 const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
-  'http://localhost:3001',
-  'http://127.0.0.1:3001',
+  'https://whatsapp-automation-steel.vercel.app',
 ]
 
 function getAllowedOrigins(): string[] {
@@ -32,10 +31,11 @@ function getAllowedOrigins(): string[] {
       .filter(Boolean) ?? []
 
   return Array.from(
-    new Set([
-      ...DEFAULT_ALLOWED_ORIGINS,
-      ...configuredOrigins,
-    ]),
+    new Set(
+      configuredOrigins.length > 0
+        ? configuredOrigins
+        : DEFAULT_ALLOWED_ORIGINS,
+    ),
   )
 }
 
@@ -52,6 +52,8 @@ export function handleCors(
   const origin = req.headers.origin as string | undefined
   const allowedOrigins = getAllowedOrigins()
 
+  res.setHeader('Vary', 'Origin')
+
   if (origin) {
     if (!allowedOrigins.includes(origin)) {
       res.status(403).json({
@@ -66,10 +68,6 @@ export function handleCors(
       origin,
     )
 
-    res.setHeader(
-      'Vary',
-      'Origin',
-    )
   }
 
   res.setHeader(

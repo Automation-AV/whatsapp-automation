@@ -1,99 +1,178 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import PageContainer from '@/components/layout/PageContainer'
+import PageHeader from '@/components/layout/PageHeader'
+import Section from '@/components/layout/Section'
+import Badge from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
+import DataTable from '@/components/ui/DataTable'
+import Dropdown from '@/components/ui/Dropdown'
+import InfoCard from '@/components/ui/InfoCard'
+import Input from '@/components/ui/Input'
+import Modal from '@/components/ui/Modal'
+import SearchInput from '@/components/ui/SearchInput'
 import { useUserProfile } from '@/hooks/useUserProfile'
-import { createLead, fetchLeads } from '@/lib/crmService'
+import { createLead, fetchLeads, type CrmLead } from '@/lib/crmService'
+
+type LeadFilter = 'all' | 'new' | 'qualified'
 
 export default function CrmPage() {
   const { profile, loading } = useUserProfile()
-  const [leads, setLeads] = useState<any[]>([])
+  const companyId = profile?.companyId
+  const [leads, setLeads] = useState<CrmLead[]>([])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [status, setStatus] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [filter, setFilter] = useState<LeadFilter>('all')
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [statusMessage, setStatusMessage] = useState('')
 
-  useEffect(() => {
-    if (profile?.companyId) {
-      loadLeads()
-    }
-  }, [profile])
-
-  async function loadLeads() {
+  const loadLeads = useCallback(async () => {
     try {
-      const result = await fetchLeads()
-      setLeads(result)
+      setStatusMessage('')
+      setLeads(await fetchLeads())
     } catch (error) {
       console.error(error)
+      setStatusMessage('No se pudieron cargar los leads.')
     }
-  }
+  }, [])
 
-  async function handleCreateLead(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (companyId) void loadLeads()
+  }, [companyId, loadLeads])
+
+  const visibleLeads = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase()
+
+    return leads.filter((lead) => {
+      const matchesFilter = filter === 'all' || (lead.status || 'new') === filter
+      const matchesQuery =
+        !normalizedQuery ||
+        [lead.name, lead.email, lead.phone]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(normalizedQuery))
+
+      return matchesFilter && matchesQuery
+    })
+  }, [filter, leads, searchQuery])
+
+  async function handleCreateLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!profile?.companyId) {
-      setStatus('No se ha encontrado la empresa asociada.')
+    if (!companyId) {
+      setStatusMessage('No se ha encontrado la empresa asociada.')
       return
     }
 
     try {
+      setSubmitting(true)
       await createLead({ name, email, phone, source: 'manual' })
       setName('')
       setEmail('')
       setPhone('')
-      setStatus('Lead creado correctamente.')
+      setCreateOpen(false)
+      setStatusMessage('Lead creado correctamente.')
       await loadLeads()
     } catch (error) {
       console.error(error)
-      setStatus('Error creando lead.')
+      setStatusMessage('No se pudo crear el lead.')
+    } finally {
+      setSubmitting(false)
     }
   }
 
+  const rows: Record<string, ReactNode>[] = visibleLeads.map((lead) => ({
+    contact: (
+      <div>
+        <p className="font-semibold text-ava-text">{lead.name || 'Sin nombre'}</p>
+        <p className="mt-1 text-xs text-ava-textMuted">{lead.email || 'Sin email'}</p>
+      </div>
+    ),
+    phone: lead.phone || '—',
+    source: lead.source || 'manual',
+    status: <Badge color={lead.status === 'qualified' ? 'blue' : 'green'}>{lead.status || 'new'}</Badge>,
+  }))
+
   if (loading) {
-    return <div className="min-h-screen bg-slate-950 text-slate-100 p-8">Cargando CRM...</div>
+    return <div className="py-16 text-center text-ava-textSecondary">Cargando CRM...</div>
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8">
-          <p className="text-sm uppercase tracking-[0.24em] text-emerald-400">CRM</p>
-          <h1 className="mt-3 text-3xl font-semibold text-white">Leads y clientes</h1>
-          {status ? <p className="mt-3 text-slate-300">{status}</p> : null}
-        </header>
+    <PageContainer>
+      <PageHeader
+        title="CRM empresarial"
+        subtitle="Gestiona leads, datos de contacto y oportunidades desde un único pipeline."
+        actions={<Button onClick={() => setCreateOpen(true)}>Crear lead</Button>}
+      />
 
-        <section className="grid gap-6 lg:grid-cols-[1.2fr,0.8fr]">
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8">
-            <h2 className="text-xl font-semibold text-white">Crear lead</h2>
-            <form onSubmit={handleCreateLead} className="mt-6 space-y-4">
-              <div>
-                <label className="block text-sm text-slate-400">Nombre</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100" />
-              </div>
-              <div>
-                <label className="block text-sm text-slate-400">Email</label>
-                <input value={email} onChange={(e) => setEmail(e.target.value)} className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100" />
-              </div>
-              <div>
-                <label className="block text-sm text-slate-400">Teléfono</label>
-                <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100" />
-              </div>
-              <button className="rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400">Crear lead</button>
-            </form>
-          </div>
-
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8">
-            <h2 className="text-xl font-semibold text-white">Leads recientes</h2>
-            <div className="mt-6 space-y-4">
-              {leads.map((lead) => (
-                <div key={lead.id} className="rounded-3xl border border-slate-800 bg-slate-950/60 p-4">
-                  <p className="font-semibold text-white">{lead.name}</p>
-                  <p className="text-sm text-slate-400">{lead.email}</p>
-                  <p className="text-sm text-slate-400">{lead.phone}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <InfoCard title="Leads totales" value={leads.length} subtitle="Registros del workspace" />
+        <InfoCard title="Nuevos" value={leads.filter((lead) => (lead.status || 'new') === 'new').length} subtitle="Pendientes de cualificación" />
+        <InfoCard title="Resultados visibles" value={visibleLeads.length} subtitle="Según búsqueda y filtro" />
       </div>
-    </main>
+
+      <Section title="Leads recientes">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <SearchInput
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Buscar por nombre, email o teléfono"
+            className="sm:min-w-80"
+          />
+
+          <div className="relative">
+            <Button variant="ghost" onClick={() => setFilterOpen((open) => !open)}>
+              Filtro: {filter === 'all' ? 'Todos' : filter}
+            </Button>
+            <Dropdown open={filterOpen}>
+              {(['all', 'new', 'qualified'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => {
+                    setFilter(option)
+                    setFilterOpen(false)
+                  }}
+                  className="block w-full px-5 py-3 text-left text-sm text-ava-textSecondary transition hover:bg-ava-background hover:text-ava-text"
+                >
+                  {option === 'all' ? 'Todos los leads' : option}
+                </button>
+              ))}
+            </Dropdown>
+          </div>
+        </div>
+
+        {statusMessage ? (
+          <p className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-100">
+            {statusMessage}
+          </p>
+        ) : null}
+
+        <DataTable
+          columns={[
+            { key: 'contact', title: 'Contacto' },
+            { key: 'phone', title: 'Teléfono' },
+            { key: 'source', title: 'Origen' },
+            { key: 'status', title: 'Estado' },
+          ]}
+          rows={rows}
+        />
+      </Section>
+
+      <Modal open={createOpen} title="Crear nuevo lead" onClose={() => setCreateOpen(false)}>
+        <form onSubmit={handleCreateLead} className="space-y-4">
+          <Input label="Nombre" value={name} onChange={(event) => setName(event.target.value)} required />
+          <Input label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <Input label="Teléfono" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          <div className="flex justify-end gap-3 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>Cancelar</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Creando...' : 'Crear lead'}</Button>
+          </div>
+        </form>
+      </Modal>
+    </PageContainer>
   )
 }

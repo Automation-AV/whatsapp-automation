@@ -2,11 +2,16 @@
 
 import Link from "next/link";
 
+import AISummary from "@/components/dashboard/AISummary";
+import IntegrationsPanel from "@/components/dashboard/IntegrationsPanel";
+import KpiGrid from "@/components/dashboard/KpiGrid";
+import QuickActions from "@/components/dashboard/QuickActions";
+import RecentActivity from "@/components/dashboard/RecentActivity";
 import EnterprisePageHeader from "@/components/layout/EnterprisePageHeader";
 import { useAppShellRuntime } from "@/components/shell/AppShellContext";
 import ActionButton from "@/components/ui/ActionButton";
 import Card from "@/components/ui/Card";
-import StatCard from "@/components/ui/StatCard";
+import MetricCard from "@/components/ui/MetricCard";
 import StatusBadge from "@/components/ui/StatusBadge";
 
 function formatPlan(plan: string) {
@@ -23,6 +28,10 @@ function formatRole(role: string) {
   };
 
   return roles[role] ?? role;
+}
+
+function getMetric(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 export default function DashboardPage() {
@@ -72,6 +81,11 @@ export default function DashboardPage() {
     Boolean,
   ).length;
 
+  const agents = getMetric(runtime.metrics.agents);
+  const activeAgents = getMetric(runtime.metrics.activeAgents);
+  const leads = getMetric(runtime.metrics.leads);
+  const conversations = getMetric(runtime.metrics.conversations);
+
   return (
     <div className="space-y-8">
       <div className="ava-enter">
@@ -98,37 +112,43 @@ export default function DashboardPage() {
         />
       </div>
 
-      <section
-        aria-label="Indicadores principales"
-        className="grid gap-5 md:grid-cols-2 xl:grid-cols-4"
-      >
-        <StatCard
-          title="Workspace"
-          value="Activo"
-          change="Operación disponible"
-          icon={<span className="text-xl font-bold text-cyan-100">AV</span>}
+      <KpiGrid>
+        <MetricCard
+          eyebrow={`${activeAgents} activos`}
+          label="Agentes IA"
+          value={agents}
+          description="Asistentes configurados en el workspace"
         />
+        <MetricCard
+          eyebrow="Pipeline"
+          label="Leads"
+          value={leads}
+          description="Oportunidades registradas en el CRM"
+        />
+        <MetricCard
+          eyebrow="WhatsApp"
+          label="Conversaciones"
+          value={conversations}
+          description="Hilos disponibles en el centro de conversaciones"
+        />
+        <MetricCard
+          eyebrow="Servicios"
+          label="Integraciones"
+          value={activeIntegrations}
+          description="Conexiones operativas de un total de dos"
+        />
+      </KpiGrid>
 
-        <StatCard
-          title="Integraciones"
-          value={`${activeIntegrations}/2`}
-          change="Servicios conectados"
-          icon={<span className="text-xl font-bold text-cyan-200">IN</span>}
-        />
+      <QuickActions />
 
-        <StatCard
-          title="Plan actual"
-          value={formatPlan(runtime.company.plan)}
-          change="Suscripción empresarial"
-          icon={<span className="text-xl font-bold text-cyan-100">PL</span>}
+      <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+        <AISummary
+          companyName={runtime.company.name}
+          activeAgents={activeAgents}
+          leads={leads}
+          conversations={conversations}
         />
-
-        <StatCard
-          title="Acceso"
-          value={formatRole(runtime.user.role)}
-          change="Rol dentro del workspace"
-          icon={<span className="text-xl font-bold text-cyan-200">ID</span>}
-        />
+        <RecentActivity conversations={conversations} leads={leads} />
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
@@ -267,54 +287,10 @@ export default function DashboardPage() {
           </h2>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <Card className="p-6">
-            <div className="flex items-start justify-between gap-5">
-              <div>
-                <h3 className="text-lg font-semibold text-ava-text">
-                  WhatsApp Business
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-ava-textSecondary">
-                  Canal para atención, ventas y automatización de mensajes.
-                </p>
-              </div>
-
-              <StatusBadge status={whatsappOperational ? "success" : "warning"}>
-                {whatsappOperational ? "Operativo" : "Pendiente"}
-              </StatusBadge>
-            </div>
-
-            <Link
-              href="/conversations"
-              className="mt-6 inline-flex text-sm font-semibold text-cyan-300 transition hover:text-cyan-200"
-            >
-              Ver conversaciones →
-            </Link>
-          </Card>
-
-          <Card className="p-6">
-            <div className="flex items-start justify-between gap-5">
-              <div>
-                <h3 className="text-lg font-semibold text-ava-text">
-                  Google Calendar
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-ava-textSecondary">
-                  Agenda para disponibilidad, citas y confirmaciones.
-                </p>
-              </div>
-
-              <StatusBadge status={calendarOperational ? "success" : "neutral"}>
-                {calendarOperational ? "Habilitado" : "No conectado"}
-              </StatusBadge>
-            </div>
-
-            <p className="mt-6 text-sm text-ava-textMuted">
-              La configuración avanzada estará disponible desde Integraciones.
-            </p>
-          </Card>
-        </div>
+        <IntegrationsPanel
+          whatsappOperational={whatsappOperational}
+          calendarEnabled={calendarOperational}
+        />
       </section>
     </div>
   );

@@ -1,3 +1,10 @@
+import Link from 'next/link'
+import PageContainer from '@/components/layout/PageContainer'
+import PageHeader from '@/components/layout/PageHeader'
+import Section from '@/components/layout/Section'
+import Badge from '@/components/ui/Badge'
+import InfoCard from '@/components/ui/InfoCard'
+
 const agents = [
   { id: 'recepcionista', title: 'Recepcionista IA', subtitle: 'Atiende llamadas y mensajes de clientes.' },
   { id: 'vendedor', title: 'Vendedor IA', subtitle: 'Gestiona ofertas y cierres comerciales.' },
@@ -7,29 +14,40 @@ const agents = [
 
 export default function AgentsPage() {
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8">
-          <p className="text-sm uppercase tracking-[0.24em] text-emerald-400">Gestión de agentes IA</p>
-          <h1 className="mt-3 text-3xl font-semibold text-white">Configuración de asistentes inteligentes</h1>
-        </header>
-        <section className="grid gap-6 md:grid-cols-2">
+    <PageContainer>
+      <PageHeader
+        title="Agentes inteligentes"
+        subtitle="Configura asistentes especializados para atención, ventas y operaciones."
+        actions={<Badge color="blue">{agents.length} plantillas</Badge>}
+      />
+
+      <InfoCard
+        title="Centro de agentes"
+        value="Listo para configurar"
+        subtitle="Cada agente comparte el contexto y las herramientas autorizadas del workspace."
+      />
+
+      <Section title="Plantillas disponibles">
+        <div className="grid gap-6 md:grid-cols-2">
           {agents.map((agent) => (
-            <article key={agent.id} className="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 hover:border-emerald-400">
-              <h2 className="text-xl font-semibold text-white">{agent.title}</h2>
-              <p className="mt-3 text-slate-300">{agent.subtitle}</p>
-              <div className="mt-6 flex items-center justify-between gap-4">
-                <button className="rounded-2xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400">
-                  Editar
-                </button>
-                <button className="rounded-2xl border border-slate-700 px-4 py-2 text-sm text-slate-300 transition hover:border-slate-500">
-                  Eliminar
-                </button>
+            <article key={agent.id} className="rounded-3xl border border-ava-border bg-ava-surface/70 p-6 transition hover:border-cyan-400/30">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-semibold text-ava-text">{agent.title}</h2>
+                  <p className="mt-3 text-ava-textSecondary">{agent.subtitle}</p>
+                </div>
+                <Badge>Disponible</Badge>
               </div>
+              <Link
+                href="/agents/workspace"
+                className="mt-6 inline-flex rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-4 py-2.5 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-400/20"
+              >
+                Configurar agente
+              </Link>
             </article>
           ))}
-        </section>
-      </div>
-    </main>
+        </div>
+      </Section>
+    </PageContainer>
   )
 }

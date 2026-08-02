@@ -1,6 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import PageContainer from '@/components/layout/PageContainer'
+import PageHeader from '@/components/layout/PageHeader'
+import Section from '@/components/layout/Section'
+import Badge from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
 import { useUserProfile } from '@/hooks/useUserProfile'
 import { selectPlan } from '@/lib/subscriptionService'
 
@@ -49,46 +54,45 @@ export default function SubscriptionsPage() {
   }
 
   if (loading) {
-    return <div className="min-h-screen bg-slate-950 text-slate-100 p-8">Cargando planes...</div>
+    return <div className="py-16 text-center text-ava-textSecondary">Cargando planes...</div>
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-8">
-      <div className="mx-auto max-w-5xl space-y-8">
-        <header className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8">
-          <p className="text-sm uppercase tracking-[0.24em] text-emerald-400">Suscripciones</p>
-          <h1 className="mt-3 text-3xl font-semibold text-white">Planes SaaS para tu empresa</h1>
-          <p className="mt-4 text-slate-300">Elige el plan que mejor se adapte al flujo de tu empresa y controla el uso mensual de OpenAI y WhatsApp.</p>
-          {profile?.profile.name ? <p className="mt-3 text-slate-300">Empresa conectada: {profile.profile.name}</p> : null}
-        </header>
+    <PageContainer>
+      <PageHeader
+        title="Planes y suscripción"
+        subtitle="Elige el plan que mejor se adapte al flujo de tu empresa y controla el uso mensual de OpenAI y WhatsApp."
+        actions={profile?.profile.name ? <Badge color="blue">{profile.profile.name}</Badge> : undefined}
+      />
 
-        <section className="grid gap-6 md:grid-cols-3">
+      <Section title="Planes disponibles">
+        <div className="grid gap-6 md:grid-cols-3">
           {plans.map((plan) => (
-            <article key={plan.id} className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8">
+            <article key={plan.id} className="rounded-3xl border border-ava-border bg-ava-surface/70 p-8 transition hover:border-cyan-400/30">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-semibold text-white">{plan.name}</h2>
-                  <p className="mt-2 text-slate-400">{plan.description}</p>
+                  <h2 className="text-2xl font-semibold text-ava-text">{plan.name}</h2>
+                  <p className="mt-2 text-ava-textSecondary">{plan.description}</p>
                 </div>
-                <div className="rounded-3xl bg-slate-950/70 px-5 py-3 text-2xl font-semibold text-white">{plan.price}</div>
+                <div className="rounded-2xl bg-ava-background/70 px-5 py-3 text-2xl font-semibold text-ava-text">{plan.price}</div>
               </div>
-              <ul className="mt-6 space-y-3 text-slate-300">
+              <ul className="mt-6 space-y-3 text-ava-textSecondary">
                 {plan.features.map((item) => (
-                  <li key={item} className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3">{item}</li>
+                  <li key={item} className="rounded-2xl border border-ava-border bg-ava-background/50 px-4 py-3">{item}</li>
                 ))}
               </ul>
-              <button
+              <Button
                 onClick={() => handleSelectPlan(plan.id)}
-                className="mt-8 w-full rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+                className="mt-8 w-full"
               >
                 Seleccionar plan
-              </button>
+              </Button>
             </article>
           ))}
-        </section>
+        </div>
+      </Section>
 
-        {status ? <p className="text-center text-slate-300">{status}</p> : null}
-      </div>
-    </main>
+      {status ? <p className="text-center text-ava-textSecondary">{status}</p> : null}
+    </PageContainer>
   )
 }

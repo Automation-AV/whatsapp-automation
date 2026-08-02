@@ -18,6 +18,7 @@ export { manageAgents } from './agentFunction'
 export { createLeadFunction, updateLeadFunction, getClientFunction, listLeadsFunction } from './crmFunction'
 export { onboardUser } from './onboarding'
 export { updateSubscription } from './subscriptionFunction'
+export { dashboardRuntime } from './dashboardFunction'
 
 export const healthcheck = regionalFunctions.https.onRequest((_req, res) => {
   res.status(200).json({ status: 'alive', firebaseInitialized: admin.apps.length > 0 })
