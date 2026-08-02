@@ -41,3 +41,9 @@ yarn-error.log*
 # Coverage
 coverage/
 *.tsbuildinfo
+
+# Generated backups
+*.backup
+*.backup-*
+.backups/
+backup-ui-*/
