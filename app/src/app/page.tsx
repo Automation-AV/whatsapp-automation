@@ -105,12 +105,12 @@ export default function HomePage() {
         <header className="border-b border-ava-border/80 bg-ava-background/70 backdrop-blur-2xl">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
             <Link href="/" className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-400/30 bg-gradient-to-br from-teal-500/30 to-cyan-400/10 text-sm font-bold text-white shadow-lg shadow-cyan-950/30">
+              <span className="font-heading flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-400/30 bg-gradient-to-br from-teal-500/30 to-cyan-400/10 text-sm font-bold text-white shadow-lg shadow-cyan-950/30">
                 AV
               </span>
 
               <div>
-                <p className="text-base font-bold tracking-wide text-ava-text">
+                <p className="font-heading text-base font-bold tracking-wide text-ava-text">
                   AVA OS
                 </p>
 
@@ -165,16 +165,15 @@ export default function HomePage() {
               </div>
 
               <h1 className="mt-8 max-w-5xl text-5xl font-bold leading-[1.04] tracking-[-0.04em] text-white sm:text-6xl lg:text-7xl">
-                Tu empresa.
+                El sistema operativo para empresas
                 <span className="block bg-gradient-to-r from-cyan-300 via-cyan-200 to-cyan-300 bg-clip-text text-transparent">
-                  Coordinada por inteligencia.
+                  impulsadas por IA.
                 </span>
               </h1>
 
               <p className="mt-7 max-w-2xl text-lg leading-8 text-ava-textSecondary sm:text-xl">
-                AVA OS conecta personas, agentes de IA, automatizaciones,
-                clientes y conocimiento empresarial desde una plataforma segura,
-                explicable y escalable.
+                Automatiza conversaciones, clientes, ventas y operaciones desde
+                un único lugar.
               </p>
 
               <div className="mt-10 flex flex-col gap-4 sm:flex-row">
