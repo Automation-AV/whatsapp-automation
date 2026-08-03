@@ -288,8 +288,11 @@ export default function DashboardPage() {
         </div>
 
         <IntegrationsPanel
-          whatsappOperational={whatsappOperational}
+          companyId={runtime.company.id || ''}
+          userRole={runtime.user.role}
+          whatsapp={runtime.integrations.whatsapp}
           calendarEnabled={calendarOperational}
+          onRefresh={refresh}
         />
       </section>
     </div>

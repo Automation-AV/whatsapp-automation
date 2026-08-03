@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:embedded-signup": "node --test test/embedded-signup-ui.test.mjs",
     "test:webhook": "node --test test/whatsapp-webhook-contract.test.mjs"
   },
   "dependencies": {
