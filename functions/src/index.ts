@@ -19,6 +19,10 @@ export { createLeadFunction, updateLeadFunction, getClientFunction, listLeadsFun
 export { onboardUser } from './onboarding'
 export { updateSubscription } from './subscriptionFunction'
 export { dashboardRuntime } from './dashboardFunction'
+export {
+  completeWhatsAppEmbeddedSignup,
+  startWhatsAppEmbeddedSignup,
+} from './embeddedSignupFunction'
 
 export const healthcheck = regionalFunctions.https.onRequest((_req, res) => {
   res.status(200).json({ status: 'alive', firebaseInitialized: admin.apps.length > 0 })

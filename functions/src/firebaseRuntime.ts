@@ -17,6 +17,11 @@ export const regionalFunctionsWithMetaSecrets =
     secrets: [...META_SECRET_NAMES],
   })
 
+export const regionalFunctionsWithEmbeddedSignupSecret =
+  regionalFunctions.runWith({
+    secrets: ['META_APP_SECRET'],
+  })
+
 const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',

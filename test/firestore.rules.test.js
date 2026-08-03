@@ -25,6 +25,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'companies/company-b/leads/lead-b'), { name: 'Lead B' })
     await setDoc(doc(db, 'companies/company-a/pilot/config'), { pilotEnabled: false })
     await setDoc(doc(db, 'integrationSecrets/company-a'), { secretReference: 'server-only' })
+    await setDoc(doc(db, 'whatsappEmbeddedSignupSessions/state-hash'), { companyId: 'company-a', status: 'pending' })
+    await setDoc(doc(db, 'whatsappEmbeddedSignupRateLimits/rate-hash'), { companyId: 'company-a', count: 1 })
   })
 })
 after(async () => environment?.cleanup())
@@ -64,6 +66,10 @@ test('clients cannot write audit logs or access integration secrets', async () =
   await assertFails(getDoc(doc(otherOwner, 'integrationSecrets/company-a')))
   await assertFails(setDoc(doc(owner, 'integrationSecrets/company-a'), { whatsappAccessToken: 'spoofed' }))
   await assertFails(setDoc(doc(owner, 'integrationSecrets/company-a/providers/whatsapp'), { tokenSecretRef: 'spoofed' }))
+  await assertFails(getDoc(doc(owner, 'whatsappEmbeddedSignupSessions/state-hash')))
+  await assertFails(setDoc(doc(owner, 'whatsappEmbeddedSignupSessions/client-state'), { stateHash: 'spoofed' }))
+  await assertFails(getDoc(doc(owner, 'whatsappEmbeddedSignupRateLimits/rate-hash')))
+  await assertFails(setDoc(doc(owner, 'whatsappEmbeddedSignupRateLimits/client-rate'), { count: 0 }))
 })
 
 test('ordinary clients cannot change feature flags', async () => {

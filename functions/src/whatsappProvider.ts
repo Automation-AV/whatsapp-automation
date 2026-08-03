@@ -1,8 +1,8 @@
 import axios from 'axios'
 import { safeProviderFailure, sanitizeText } from './pilot'
-import { metaGraphRequestConfig, type MetaGraphCredentials } from './metaGraph'
+import { metaGraphRequestConfig, metaGraphUrl, type MetaGraphCredentials } from './metaGraph'
 
-const META_GRAPH_MESSAGES_URL = (phoneNumberId: string) => `https://graph.facebook.com/v23.0/${phoneNumberId}/messages`
+const META_GRAPH_MESSAGES_URL = (phoneNumberId: string) => metaGraphUrl(`${phoneNumberId}/messages`)
 const META_REQUEST_TIMEOUT_MS = 10000
 
 export class WhatsAppProviderError extends Error {
