@@ -68,17 +68,17 @@ npm run build
 
 ### Secretos y bootstrap
 
-Configure los secretos administrados de staging con los nombres `META_WEBHOOK_VERIFY_TOKEN` y `META_APP_SECRET`. El token de WhatsApp por tenant reside en el documento server-only `integrationSecrets/{companyId}` y se carga mediante el bootstrap/Admin SDK; nunca se guarda en `companies`, `.env` versionados o el navegador. `OPENAI_API_KEY` no es necesario para el reconocimiento determinista y debe permanecer sin configurar mientras `aiRepliesEnabled=false`.
+Configure los secretos administrados de staging con los nombres `META_WEBHOOK_VERIFY_TOKEN` y `META_APP_SECRET`. Para modos `cloud_api` y `coexistence`, el access token de cada empresa reside exclusivamente en Google Cloud Secret Manager; Firestore conserva solo su referencia opaca server-only en `integrationSecrets/{companyId}`. Consulte los [permisos IAM mínimos](docs/security/WHATSAPP_SECRET_MANAGER_IAM.md). El modo `legacy` conserva su secreto global actual. Ningún token se guarda en `companies`, archivos `.env`, comandos documentados o el navegador. `OPENAI_API_KEY` no es necesario para el reconocimiento determinista y debe permanecer sin configurar mientras `aiRepliesEnabled=false`.
 
 Después de registrar al propietario y completar onboarding, use credenciales de aplicación predeterminadas autorizadas y ejecute:
 
 ```bash
 APP_ENV=staging FIREBASE_PROJECT_ID=<staging-project-id> PILOT_OWNER_UID=<uid> \
-WHATSAPP_PHONE_NUMBER_ID=<meta-test-phone-id> WHATSAPP_ACCESS_TOKEN=<temporary-token> \
+WHATSAPP_PHONE_NUMBER_ID=<meta-test-phone-id> \
 npm run bootstrap:staging
 ```
 
-El script es idempotente, rechaza producción y deja todo outbound deshabilitado. No imprime el token.
+El script es idempotente, rechaza producción y deja todo outbound deshabilitado. No recibe ni imprime tokens.
 
 ### Orden de despliegue y activación
 

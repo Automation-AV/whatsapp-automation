@@ -12,7 +12,7 @@ All tenant data is keyed by a server-resolved `companyId`. The webhook never acc
 - `webhookMessages/{providerMessageId}`: server-only idempotency marker containing `companyId` and receipt time.
 - `companies/{companyId}/auditLogs/{id}`: server-written security and administrative audit events.
 
-Credentials live only in server-managed runtime secrets. The legacy `integrationSecrets` Firestore path is denied to clients and is not read by runtime code.
+Credential values live only in server-managed runtime secrets. The client-denied `integrationSecrets/{companyId}` document may contain the opaque `whatsapp.tokenSecretRef` used by server code, but never an access token, app secret, OAuth code, or other credential value.
 
 ## Isolation and activation
 

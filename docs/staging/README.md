@@ -16,6 +16,11 @@ Functions bind these Secret Manager names explicitly:
 - `META_APP_SECRET`
 - `META_WEBHOOK_VERIFY_TOKEN`
 
+These names preserve the legacy integration and the application/webhook
+secrets. `cloud_api` and `coexistence` access tokens use deterministic
+per-company secrets through the server-only adapter and the separate
+[least-privilege IAM contract](../security/WHATSAPP_SECRET_MANAGER_IAM.md).
+
 Set values interactively and never pass them as command-line arguments:
 
 ```bash

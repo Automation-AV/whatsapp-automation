@@ -138,7 +138,8 @@ export function resolveWhatsAppCredentialSource(
 
 /**
  * Resolves tenant configuration and its opaque credential reference on the
- * server. Secret Manager access is intentionally outside WA-COEX-002A.
+ * server. Raw credentials are resolved separately and never joined into a
+ * client-facing document.
  */
 export async function resolveWhatsAppServerConfiguration(
   companyId: string,

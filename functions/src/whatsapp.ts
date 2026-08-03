@@ -5,6 +5,7 @@ import { postWhatsAppText, WhatsAppProviderError } from './whatsappProvider'
 import { normalizeMetaMessage } from './metaMessage'
 import { metaMetric } from './metrics'
 import { resolveWhatsAppServerConfiguration } from './whatsappIntegration'
+import { resolveWhatsAppMetaCredentials } from './integrationSecrets'
 
 const db = admin.firestore()
 
@@ -14,9 +15,7 @@ export async function sendWhatsAppMessage(companyId: string, to: string, message
   const flags = await getPilotFlags(companyId)
   if (!canSendOutbound(flags)) throw new Error('Pilot outbound messaging is disabled')
   const config = resolved.integration
-  const credentials = resolved.credentialSource.kind === 'legacy_global'
-    ? resolved.credentialSource.credentials
-    : null
+  const credentials = await resolveWhatsAppMetaCredentials(resolved)
   if (!config.enabled || !credentials || !config.phoneNumberId) throw new Error('WhatsApp integration is not configured')
 
   functionsLog('whatsapp_outbound_attempt', { companyId, correlationId })
@@ -44,9 +43,7 @@ export async function sendWhatsAppTemplate(companyId: string, to: string, templa
   const flags = await getPilotFlags(companyId)
   if (!canSendOutbound(flags)) throw new Error('Pilot outbound messaging is disabled')
   const config = resolved.integration
-  const credentials = resolved.credentialSource.kind === 'legacy_global'
-    ? resolved.credentialSource.credentials
-    : null
+  const credentials = await resolveWhatsAppMetaCredentials(resolved)
   if (!config.enabled || !credentials || !config.phoneNumberId) throw new Error('WhatsApp integration is not configured')
   const { postWhatsAppTemplate } = await import('./whatsappProvider')
   functionsLog('whatsapp_outbound_attempt', { companyId, correlationId, messageType: 'template' })
