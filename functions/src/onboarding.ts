@@ -9,6 +9,45 @@ import {
   handleCors,
   regionalFunctions,
 } from './firebaseRuntime'
+import { createDefaultWhatsAppIntegration } from './whatsappIntegration'
+
+export function buildInitialCompany(
+  requestedName: unknown,
+  timestamp: FirebaseFirestore.FieldValue,
+) {
+  return {
+    name:
+      typeof requestedName === 'string' && requestedName.trim()
+        ? requestedName.trim()
+        : 'Empresa',
+    vertical: 'inmobiliarias',
+    plan: 'starter',
+    settings: {
+      timezone: 'Europe/Madrid',
+      currency: 'EUR',
+    },
+    integrations: {
+      whatsapp: createDefaultWhatsAppIntegration(timestamp),
+      googleCalendar: {
+        enabled: false,
+        calendarId: null,
+      },
+    },
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }
+}
+
+export function buildInitialIntegrationSecrets(
+  timestamp: FirebaseFirestore.FieldValue,
+) {
+  return {
+    whatsapp: {
+      tokenSecretRef: null,
+    },
+    updatedAt: timestamp,
+  }
+}
 
 export async function onboardOnce<T>(
   existing: T | null,
@@ -72,39 +111,21 @@ export async function onboardUserHandler(
               db.collection('companies').doc()
 
             const companyId = companyRef.id
+            const timestamp =
+              admin.firestore.FieldValue.serverTimestamp()
 
             transaction.create(companyRef, {
-              name:
-                typeof req.body?.name === 'string' &&
-                req.body.name.trim()
-                  ? req.body.name.trim()
-                  : 'Empresa',
-
-              vertical: 'inmobiliarias',
-              plan: 'starter',
-
-              settings: {
-                timezone: 'Europe/Madrid',
-                currency: 'EUR',
-              },
-
-              integrations: {
-                whatsapp: {
-                  enabled: false,
-                  phoneNumberId: null,
-                },
-
-                googleCalendar: {
-                  enabled: false,
-                  calendarId: null,
-                },
-              },
-
+              ...buildInitialCompany(
+                req.body?.name,
+                timestamp,
+              ),
               createdBy: token.uid,
-
-              createdAt:
-                admin.firestore.FieldValue.serverTimestamp(),
             })
+
+            transaction.create(
+              db.collection('integrationSecrets').doc(companyId),
+              buildInitialIntegrationSecrets(timestamp),
+            )
 
             const profile = {
               uid: token.uid,

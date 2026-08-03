@@ -4,6 +4,8 @@ import {
   handleCors,
   regionalFunctions,
 } from './firebaseRuntime'
+import type { PublicWhatsAppIntegration } from './types'
+import { serializeWhatsAppDashboardView } from './whatsappIntegration'
 
 const DASHBOARD_ROLES = [
   'owner',
@@ -18,10 +20,7 @@ interface CompanyData {
   vertical?: string
   status?: string
   integrations?: {
-    whatsapp?: {
-      enabled?: boolean
-      phoneNumberId?: string | null
-    }
+    whatsapp?: Partial<PublicWhatsAppIntegration>
     calendar?: {
       enabled?: boolean
     }
@@ -122,16 +121,9 @@ export const dashboardRuntime = regionalFunctions.https.onRequest(
         },
 
         integrations: {
-          whatsapp: {
-            enabled:
-              company.integrations?.whatsapp
-                ?.enabled === true,
-
-            configured: Boolean(
-              company.integrations?.whatsapp
-                ?.phoneNumberId,
-            ),
-          },
+          whatsapp: serializeWhatsAppDashboardView(
+            company.integrations?.whatsapp,
+          ),
 
           calendar: {
             enabled:

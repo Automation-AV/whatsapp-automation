@@ -1,3 +1,45 @@
+export type WhatsAppIntegrationMode = 'legacy' | 'cloud_api' | 'coexistence'
+
+export type WhatsAppConnectionStatus =
+  | 'disconnected'
+  | 'pending'
+  | 'connected'
+  | 'error'
+  | 'expired'
+
+export type WhatsAppIntegrationDate =
+  | FirebaseFirestore.Timestamp
+  | FirebaseFirestore.FieldValue
+  | Date
+  | string
+  | null
+
+/**
+ * Client-readable WhatsApp configuration stored on companies/{companyId}.
+ * Credential references deliberately do not belong in this document.
+ */
+export interface PublicWhatsAppIntegration {
+  enabled: boolean
+  mode: WhatsAppIntegrationMode
+  connectionStatus: WhatsAppConnectionStatus
+  wabaId: string | null
+  phoneNumberId: string | null
+  tokenExpiresAt: WhatsAppIntegrationDate
+  subscribedAt: WhatsAppIntegrationDate
+  permissions: string[]
+  lastValidatedAt: WhatsAppIntegrationDate
+  updatedAt: WhatsAppIntegrationDate
+}
+
+/** Full server-side view after joining the public config with integrationSecrets. */
+export interface WhatsAppIntegration extends PublicWhatsAppIntegration {
+  tokenSecretRef: string | null
+}
+
+export interface WhatsAppIntegrationSecretReference {
+  tokenSecretRef: string | null
+}
+
 export interface Company {
   name: string
   vertical: 'constructoras' | 'reformas' | 'inmobiliarias' | 'hoteles_rurales' | 'ciberseguridad'
@@ -7,10 +49,7 @@ export interface Company {
     currency: string
   }
   integrations: {
-    whatsapp?: {
-      phoneNumberId: string
-      enabled: boolean
-    }
+    whatsapp?: PublicWhatsAppIntegration
     googleCalendar?: {
       enabled: boolean
       calendarId?: string

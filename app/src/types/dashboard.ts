@@ -21,8 +21,19 @@ export interface DashboardUser {
 export interface DashboardWhatsAppIntegration {
   enabled: boolean;
   configured: boolean;
-  phoneNumber?: string;
-  status?: string;
+  mode: "legacy" | "cloud_api" | "coexistence";
+  connectionStatus:
+    | "disconnected"
+    | "pending"
+    | "connected"
+    | "error"
+    | "expired";
+  wabaIdMasked: string | null;
+  phoneNumberIdMasked: string | null;
+  tokenExpiresAt: string | null;
+  subscribedAt: string | null;
+  lastValidatedAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface DashboardCalendarIntegration {

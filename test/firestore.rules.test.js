@@ -58,9 +58,12 @@ test('users cannot change role or companyId', async () => {
 
 test('clients cannot write audit logs or access integration secrets', async () => {
   const owner = environment.authenticatedContext('owner-a').firestore()
+  const otherOwner = environment.authenticatedContext('owner-b').firestore()
   await assertFails(setDoc(doc(owner, 'companies/company-a/auditLogs/log-1'), { type: 'client-write' }))
   await assertFails(getDoc(doc(owner, 'integrationSecrets/company-a')))
+  await assertFails(getDoc(doc(otherOwner, 'integrationSecrets/company-a')))
   await assertFails(setDoc(doc(owner, 'integrationSecrets/company-a'), { whatsappAccessToken: 'spoofed' }))
+  await assertFails(setDoc(doc(owner, 'integrationSecrets/company-a/providers/whatsapp'), { tokenSecretRef: 'spoofed' }))
 })
 
 test('ordinary clients cannot change feature flags', async () => {

@@ -1,29 +1,29 @@
 import * as admin from 'firebase-admin'
 import * as functions from 'firebase-functions'
-import { getIntegrationSecrets } from './integrationSecrets'
 import { canSendOutbound, getPilotFlags, safeProviderFailure, sanitizeText } from './pilot'
 import { postWhatsAppText, WhatsAppProviderError } from './whatsappProvider'
 import { normalizeMetaMessage } from './metaMessage'
 import { metaMetric } from './metrics'
+import { resolveWhatsAppServerConfiguration } from './whatsappIntegration'
 
 const db = admin.firestore()
 
 export async function sendWhatsAppMessage(companyId: string, to: string, message: string, correlationId = 'manual') {
   const startedAt = Date.now()
-  const companyDoc = await db.collection('companies').doc(companyId).get()
-  if (!companyDoc.exists) throw new Error('Company not found')
-  const company = companyDoc.data() as any
+  const resolved = await resolveWhatsAppServerConfiguration(companyId)
   const flags = await getPilotFlags(companyId)
   if (!canSendOutbound(flags)) throw new Error('Pilot outbound messaging is disabled')
-  const secrets = await getIntegrationSecrets(companyId)
-  const config = company.integrations?.whatsapp
-  if (!config?.enabled || !secrets.whatsappAccessToken || !secrets.whatsappAppSecret || !config?.phoneNumberId) throw new Error('WhatsApp integration is not configured')
+  const config = resolved.integration
+  const credentials = resolved.credentialSource.kind === 'legacy_global'
+    ? resolved.credentialSource.credentials
+    : null
+  if (!config.enabled || !credentials || !config.phoneNumberId) throw new Error('WhatsApp integration is not configured')
 
   functionsLog('whatsapp_outbound_attempt', { companyId, correlationId })
   try {
     const response = await postWhatsAppText(config.phoneNumberId, {
-      accessToken: secrets.whatsappAccessToken,
-      appSecret: secrets.whatsappAppSecret
+      accessToken: credentials.accessToken,
+      appSecret: credentials.appSecret
     }, to, message)
     const providerMessageId = response?.messages?.[0]?.id ?? null
     await persistOutboundMessage(companyId, config.phoneNumberId, to, providerMessageId, message, correlationId)
@@ -40,20 +40,20 @@ export async function sendWhatsAppMessage(companyId: string, to: string, message
 
 export async function sendWhatsAppTemplate(companyId: string, to: string, templateName: string, languageCode: string, components: unknown[] = [], correlationId = 'template') {
   const startedAt = Date.now()
-  const companyDoc = await db.collection('companies').doc(companyId).get()
-  if (!companyDoc.exists) throw new Error('Company not found')
-  const company = companyDoc.data() as any
+  const resolved = await resolveWhatsAppServerConfiguration(companyId)
   const flags = await getPilotFlags(companyId)
   if (!canSendOutbound(flags)) throw new Error('Pilot outbound messaging is disabled')
-  const secrets = await getIntegrationSecrets(companyId)
-  const config = company.integrations?.whatsapp
-  if (!config?.enabled || !secrets.whatsappAccessToken || !secrets.whatsappAppSecret || !config?.phoneNumberId) throw new Error('WhatsApp integration is not configured')
+  const config = resolved.integration
+  const credentials = resolved.credentialSource.kind === 'legacy_global'
+    ? resolved.credentialSource.credentials
+    : null
+  if (!config.enabled || !credentials || !config.phoneNumberId) throw new Error('WhatsApp integration is not configured')
   const { postWhatsAppTemplate } = await import('./whatsappProvider')
   functionsLog('whatsapp_outbound_attempt', { companyId, correlationId, messageType: 'template' })
   try {
     const response = await postWhatsAppTemplate(config.phoneNumberId, {
-      accessToken: secrets.whatsappAccessToken,
-      appSecret: secrets.whatsappAppSecret
+      accessToken: credentials.accessToken,
+      appSecret: credentials.appSecret
     }, to, templateName, languageCode, components)
     functionsLog('whatsapp_outbound_success', { companyId, correlationId, messageType: 'template', providerMessageId: response?.messages?.[0]?.id ?? null })
     functionsLog('meta_metric', metaMetric('meta_messages_sent', { companyId, messageType: 'template', outcome: 'accepted', durationMs: Date.now() - startedAt }))
