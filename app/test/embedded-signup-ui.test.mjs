@@ -10,9 +10,21 @@ import {
   parseMetaEmbeddedSignupMessage,
 } from '../src/lib/metaEmbeddedSignupClient.ts'
 import {
+  maskMetaPublicId,
+  validateMetaEnvironmentPreflight,
+  validateMetaStartConfigurationMatch,
+} from '../src/lib/metaEnvironmentPreflight.ts'
+import {
   canManageWhatsAppIntegration,
   WhatsAppEmbeddedSignupFlow,
 } from '../src/lib/whatsappEmbeddedSignupFlow.ts'
+
+process.env.NEXT_PUBLIC_META_APP_ID = '1234567890'
+process.env.NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID = '9876543210'
+process.env.NEXT_PUBLIC_META_GRAPH_API_VERSION = 'v23.0'
+process.env.NEXT_PUBLIC_APP_BASE_URL = 'http://127.0.0.1:3000'
+process.env.NEXT_PUBLIC_WHATSAPP_MODE = 'coexistence'
+process.env.NODE_ENV = 'development'
 
 const STATE = 's'.repeat(43)
 const NONCE = 'n'.repeat(43)
@@ -438,4 +450,308 @@ test('completes successfully and keeps secrets out of UI state and logs', async 
   assert.equal(start.state, '')
   assert.equal(start.nonce, '')
   assert.equal(meta.authorizationCode, '')
+})
+
+function validPreflightInput(overrides = {}) {
+  return {
+    appId: '1234567890',
+    configId: '9876543210',
+    graphApiVersion: 'v23.0',
+    appBaseUrl: 'http://127.0.0.1:3000',
+    whatsappMode: 'coexistence',
+    currentOrigin: 'http://127.0.0.1:3000',
+    nodeEnv: 'development',
+    ...overrides,
+  }
+}
+
+test('1. preflight passes with valid public configuration', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput())
+  assert.equal(result.ready, true)
+  assert.equal(result.checks.every((c) => c.passed), true)
+})
+
+test('2. preflight fails when a required variable is missing', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({ appId: undefined }))
+  assert.equal(result.ready, false)
+  const check = result.checks.find((c) => c.key === 'APP_ID')
+  assert.equal(check.passed, false)
+})
+
+test('3. preflight fails on empty string value', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({ configId: '' }))
+  assert.equal(result.ready, false)
+  const check = result.checks.find((c) => c.key === 'CONFIG_ID')
+  assert.equal(check.passed, false)
+})
+
+test('4. preflight fails on perimeter whitespace', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({ appId: ' 1234567890 ' }))
+  assert.equal(result.ready, false)
+  const check = result.checks.find((c) => c.key === 'APP_ID')
+  assert.equal(check.passed, false)
+})
+
+test('5. preflight fails on invalid App ID', () => {
+  for (const invalidId of ['1234', '123456789012345678901234567890123', '1e10', '+12345678', '123 456']) {
+    const result = validateMetaEnvironmentPreflight(validPreflightInput({ appId: invalidId }))
+    assert.equal(result.ready, false)
+    const check = result.checks.find((c) => c.key === 'APP_ID')
+    assert.equal(check.passed, false)
+  }
+})
+
+test('6. preflight fails on invalid Config ID', () => {
+  for (const invalidId of ['123', '-9876543210', '987 654']) {
+    const result = validateMetaEnvironmentPreflight(validPreflightInput({ configId: invalidId }))
+    assert.equal(result.ready, false)
+    const check = result.checks.find((c) => c.key === 'CONFIG_ID')
+    assert.equal(check.passed, false)
+  }
+})
+
+test('7. accepts exclusively v23.0 and rejects v20.0, v21.0, v22.0 and other versions', () => {
+  const validResult = validateMetaEnvironmentPreflight(validPreflightInput({ graphApiVersion: 'v23.0' }))
+  assert.equal(validResult.ready, true)
+
+  for (const invalidVersion of ['v20.0', 'v21.0', 'v22.0', 'v1.0', 'v18.0', 'v99.0', '23.0', 'v23']) {
+    const result = validateMetaEnvironmentPreflight(validPreflightInput({ graphApiVersion: invalidVersion }))
+    assert.equal(result.ready, false)
+    const check = result.checks.find((c) => c.key === 'GRAPH_API_VERSION')
+    assert.equal(check.passed, false)
+  }
+})
+
+test('8. preflight rejects HTTP base URL in production', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({
+    appBaseUrl: 'http://app.example.com',
+    currentOrigin: 'http://app.example.com',
+    nodeEnv: 'production',
+  }))
+  assert.equal(result.ready, false)
+  const check = result.checks.find((c) => c.key === 'APP_BASE_URL')
+  assert.equal(check.passed, false)
+})
+
+test('9. preflight rejects localhost in production', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({
+    appBaseUrl: 'https://localhost:3000',
+    currentOrigin: 'https://localhost:3000',
+    nodeEnv: 'production',
+  }))
+  assert.equal(result.ready, false)
+  const check = result.checks.find((c) => c.key === 'APP_BASE_URL')
+  assert.equal(check.passed, false)
+})
+
+test('10. preflight permits localhost in development', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({
+    appBaseUrl: 'http://localhost:3000',
+    currentOrigin: 'http://localhost:3000',
+    nodeEnv: 'development',
+  }))
+  assert.equal(result.ready, true)
+})
+
+test('11. preflight rejects base URL containing path, query, or hash', () => {
+  for (const badUrl of [
+    'http://127.0.0.1:3000/',
+    'http://127.0.0.1:3000/app',
+    'http://127.0.0.1:3000?search=1',
+    'http://127.0.0.1:3000#section',
+  ]) {
+    const result = validateMetaEnvironmentPreflight(validPreflightInput({
+      appBaseUrl: badUrl,
+      currentOrigin: badUrl,
+    }))
+    assert.equal(result.ready, false)
+    const check = result.checks.find((c) => c.key === 'APP_BASE_URL')
+    assert.equal(check.passed, false)
+  }
+})
+
+test('12. preflight fails when window origin differs from configured base URL', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({
+    appBaseUrl: 'http://localhost:3000',
+    currentOrigin: 'http://127.0.0.1:3000',
+  }))
+  assert.equal(result.ready, false)
+  const check = result.checks.find((c) => c.key === 'ORIGIN_MATCH')
+  assert.equal(check.passed, false)
+})
+
+test('13. preflight fails when whatsapp mode is not coexistence', () => {
+  for (const mode of ['cloud_api', 'legacy', 'migration']) {
+    const result = validateMetaEnvironmentPreflight(validPreflightInput({ whatsappMode: mode }))
+    assert.equal(result.ready, false)
+    const check = result.checks.find((c) => c.key === 'WHATSAPP_MODE')
+    assert.equal(check.passed, false)
+  }
+})
+
+test('14. preflight output provides masked identifiers', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({
+    appId: '1234567890',
+    configId: '9876543210',
+  }))
+  assert.equal(result.maskedAppId, '••••••7890')
+  assert.equal(result.maskedConfigId, '••••••3210')
+  assert.equal(maskMetaPublicId('1234567890'), '••••••7890')
+})
+
+test('15. preflight result does not expose secrets', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput())
+  const serialized = JSON.stringify(result)
+  assert.doesNotMatch(serialized, /appSecret|accessToken|systemUserToken|tokenSecretRef|secretManager|authorizationCode|state|nonce/i)
+  assert.doesNotMatch(serialized, /1234567890/)
+  assert.doesNotMatch(serialized, /9876543210/)
+})
+
+test('16. connect button is ready=false when preflight fails', () => {
+  const result = validateMetaEnvironmentPreflight(validPreflightInput({ appId: undefined }))
+  assert.equal(result.ready, false)
+})
+
+test('17. owner and admin role management permissions are preserved', () => {
+  assert.equal(canManageWhatsAppIntegration('owner'), true)
+  assert.equal(canManageWhatsAppIntegration('admin'), true)
+  assert.equal(canManageWhatsAppIntegration('agent'), false)
+})
+
+test('18. begin() performs second validation before calling backend start', async () => {
+  let startCalled = false
+  const oldAppId = process.env.NEXT_PUBLIC_META_APP_ID
+  delete process.env.NEXT_PUBLIC_META_APP_ID
+  try {
+    const flow = new WhatsAppEmbeddedSignupFlow(
+      'company-a',
+      'owner',
+      successfulDependencies({
+        async start() {
+          startCalled = true
+          return startData()
+        },
+      }),
+    )
+    const states = []
+    const phase = await flow.begin((state) => states.push(state))
+    assert.equal(phase, 'error')
+    assert.equal(startCalled, false)
+  } finally {
+    process.env.NEXT_PUBLIC_META_APP_ID = oldAppId
+  }
+})
+
+test('19. start is not called when preflight fails', async () => {
+  let startCalls = 0
+  const oldMode = process.env.NEXT_PUBLIC_WHATSAPP_MODE
+  process.env.NEXT_PUBLIC_WHATSAPP_MODE = 'invalid_mode'
+  try {
+    const flow = new WhatsAppEmbeddedSignupFlow(
+      'company-a',
+      'owner',
+      successfulDependencies({
+        async start() {
+          startCalls += 1
+          return startData()
+        },
+      }),
+    )
+    const states = []
+    const phase = await flow.begin((state) => states.push(state))
+    assert.equal(phase, 'error')
+    assert.equal(startCalls, 0)
+  } finally {
+    process.env.NEXT_PUBLIC_WHATSAPP_MODE = oldMode
+  }
+})
+
+test('20. Meta SDK is not loaded/launched when start response does not match expected configuration', async () => {
+  let launchMetaCalled = false
+  const flow = new WhatsAppEmbeddedSignupFlow(
+    'company-a',
+    'owner',
+    successfulDependencies({
+      async start() {
+        return { ...startData(), appId: '999999999999' }
+      },
+      async launchMeta() {
+        launchMetaCalled = true
+        return metaData()
+      },
+    }),
+  )
+  const states = []
+  const phase = await flow.begin((state) => states.push(state))
+  assert.equal(phase, 'error')
+  assert.equal(launchMetaCalled, false)
+})
+
+test('21. current flow remains intact when all validations pass', async () => {
+  let startCalled = false
+  let launchMetaCalled = false
+  let completeCalled = false
+  const flow = new WhatsAppEmbeddedSignupFlow(
+    'company-a',
+    'owner',
+    successfulDependencies({
+      async start() {
+        startCalled = true
+        return startData()
+      },
+      async launchMeta() {
+        launchMetaCalled = true
+        return metaData()
+      },
+      async complete() {
+        completeCalled = true
+        return completeData()
+      },
+    }),
+  )
+  const states = []
+  const phase = await flow.begin((state) => states.push(state))
+  assert.equal(phase, 'connected')
+  assert.equal(startCalled, true)
+  assert.equal(launchMetaCalled, true)
+  assert.equal(completeCalled, true)
+})
+
+test('22. state and nonce are cleaned up upon backend configuration mismatch', async () => {
+  let startDataObj
+  const flow = new WhatsAppEmbeddedSignupFlow(
+    'company-a',
+    'owner',
+    successfulDependencies({
+      async start() {
+        startDataObj = { ...startData(), configId: '999999999999' }
+        return startDataObj
+      },
+    }),
+  )
+  const states = []
+  const phase = await flow.begin((state) => states.push(state))
+  assert.equal(phase, 'error')
+  assert.equal(startDataObj.state, '')
+  assert.equal(startDataObj.nonce, '')
+  assert.equal(validateMetaStartConfigurationMatch(startDataObj), false)
+})
+
+test('23. executes safely without window object (SSR environment)', () => {
+  const oldWindow = global.window
+  delete global.window
+  try {
+    const result = validateMetaEnvironmentPreflight()
+    assert.equal(typeof result.ready, 'boolean')
+    assert.equal(result.ready, true)
+  } finally {
+    global.window = oldWindow
+  }
+})
+
+test('24. reads public configuration from static process.env variables when no input parameter is supplied', () => {
+  const result = validateMetaEnvironmentPreflight()
+  assert.equal(result.ready, true)
+  assert.equal(result.maskedAppId, '••••••7890')
+  assert.equal(result.maskedConfigId, '••••••3210')
 })

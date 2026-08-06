@@ -1,3 +1,8 @@
+import {
+  validateMetaEnvironmentPreflight,
+  validateMetaStartConfigurationMatch,
+} from './metaEnvironmentPreflight.ts'
+
 export type EmbeddedSignupUiPhase =
   | 'idle'
   | 'loading'
@@ -127,6 +132,16 @@ export class WhatsAppEmbeddedSignupFlow {
       return 'error'
     }
 
+    const preflight = validateMetaEnvironmentPreflight()
+    if (!preflight.ready) {
+      this.emit(update, {
+        phase: 'error',
+        message: preflight.message || 'La configuración del entorno no es válida para Coexistence.',
+        retryAllowed: false,
+      })
+      return 'error'
+    }
+
     const controller = new AbortController()
     this.abortController = controller
     let startData: EmbeddedSignupStartData | null = null
@@ -149,6 +164,20 @@ export class WhatsAppEmbeddedSignupFlow {
         this.emit(update, {
           phase: 'error',
           message: 'No se pudo iniciar la conexión. Inténtalo de nuevo.',
+          retryAllowed: true,
+        })
+        return 'error'
+      }
+
+      if (!validateMetaStartConfigurationMatch(startData)) {
+        if (startData) {
+          startData.state = ''
+          startData.nonce = ''
+          startData = null
+        }
+        this.emit(update, {
+          phase: 'error',
+          message: 'La configuración retornada por la sesión no coincide con el entorno esperado.',
           retryAllowed: true,
         })
         return 'error'

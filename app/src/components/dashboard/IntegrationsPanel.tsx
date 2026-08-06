@@ -13,6 +13,7 @@ import {
   launchMetaEmbeddedSignup,
   loadOfficialMetaSdk,
 } from '@/lib/metaEmbeddedSignupClient'
+import { validateMetaEnvironmentPreflight } from '@/lib/metaEnvironmentPreflight'
 import {
   completeWhatsAppEmbeddedSignup,
   startWhatsAppEmbeddedSignup,
@@ -60,6 +61,7 @@ export default function IntegrationsPanel({
   calendarEnabled,
   onRefresh,
 }: IntegrationsPanelProps) {
+  const preflight = useMemo(() => validateMetaEnvironmentPreflight(), [])
   const initiallyConnected = whatsapp.connectionStatus === 'connected'
   const [flowState, setFlowState] = useState<EmbeddedSignupUiState>(
     initiallyConnected
@@ -82,11 +84,11 @@ export default function IntegrationsPanel({
   useEffect(() => () => flow.dispose(), [flow])
 
   useEffect(() => {
-    if (!authorized || connected) return
+    if (!authorized || connected || !preflight.ready) return
     void loadOfficialMetaSdk().catch(() => {
       // The click path retries and presents only a sanitized error if needed.
     })
-  }, [authorized, connected])
+  }, [authorized, connected, preflight.ready])
 
   useEffect(() => {
     if (whatsapp.connectionStatus === 'connected') {
@@ -95,7 +97,7 @@ export default function IntegrationsPanel({
   }, [whatsapp.connectionStatus])
 
   const beginConnection = () => {
-    if (activeRun.current || busy || connected || !authorized) return
+    if (activeRun.current || busy || connected || !authorized || !preflight.ready) return
     const run = flow.begin(setFlowState)
     activeRun.current = run
     void run.then(async (phase) => {
@@ -184,15 +186,37 @@ export default function IntegrationsPanel({
             />
           </dl>
 
+          <div className="mt-4 rounded-xl border border-ava-border/70 bg-ava-surface/50 p-3 sm:p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ava-textMuted">
+                Preflight del entorno Meta
+              </p>
+              <StatusBadge status={preflight.ready ? 'success' : 'danger'}>
+                {preflight.ready ? 'Configuración lista' : 'Configuración no válida'}
+              </StatusBadge>
+            </div>
+            <ul className="mt-3 space-y-1.5 text-xs">
+              {preflight.checks.map((check) => (
+                <li key={check.key} className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-ava-textSecondary">{check.label}</span>
+                  <span className={check.passed ? 'text-emerald-400 font-medium' : 'text-rose-400 font-medium'}>
+                    {check.passed ? '✓ Pass' : '✕ Fail'}
+                    {check.valueMasked ? ` (${check.valueMasked})` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
           <div
             className={[
               'mt-5 rounded-xl border px-4 py-3 text-sm leading-6',
-              flowState.phase === 'error'
+              flowState.phase === 'error' || (!preflight.ready && flowState.phase === 'idle')
                 ? 'border-rose-400/20 bg-rose-400/10 text-rose-100'
                 : 'border-cyan-400/15 bg-cyan-400/5 text-ava-textSecondary',
             ].join(' ')}
-            role={flowState.phase === 'error' ? 'alert' : 'status'}
-            aria-live={flowState.phase === 'error' ? 'assertive' : 'polite'}
+            role={flowState.phase === 'error' || (!preflight.ready && flowState.phase === 'idle') ? 'alert' : 'status'}
+            aria-live={flowState.phase === 'error' || (!preflight.ready && flowState.phase === 'idle') ? 'assertive' : 'polite'}
             aria-atomic="true"
           >
             <div className="flex items-start gap-3">
@@ -202,7 +226,7 @@ export default function IntegrationsPanel({
                   aria-hidden="true"
                 />
               )}
-              <p>{flowState.message}</p>
+              <p>{!preflight.ready && flowState.phase === 'idle' ? preflight.message : flowState.message}</p>
             </div>
           </div>
 
@@ -212,7 +236,7 @@ export default function IntegrationsPanel({
                 type="button"
                 variant="primary"
                 loading={busy}
-                disabled={busy || !flowState.retryAllowed}
+                disabled={busy || !flowState.retryAllowed || !preflight.ready}
                 onClick={beginConnection}
                 className="w-full justify-center sm:w-auto"
               >
