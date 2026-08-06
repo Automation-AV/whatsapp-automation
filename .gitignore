@@ -47,3 +47,20 @@ coverage/
 *.backup-*
 .backups/
 backup-ui-*/
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+
+functions/.env
+functions/.env.*
+!functions/.env.example
+
+app/.env
+app/.env.*
+!app/.env.example
+
+# Local Vercel metadata
+.vercel/
+app/.vercel/
