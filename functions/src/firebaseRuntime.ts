@@ -26,6 +26,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
   'https://whatsapp-automation-steel.vercel.app',
+  'https://whatsapp-automation-git-develop-jessus-arroyos-projects.vercel.app',
 ]
 
 function getAllowedOrigins(): string[] {
