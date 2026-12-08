@@ -73,12 +73,14 @@ export interface Agent {
   updatedAt: FirebaseFirestore.FieldValue
 }
 
+export const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'won', 'lost'] as const
+
 export interface Lead {
   companyId: string
   name: string
   email?: string
   phone?: string
-  status: 'new' | 'contacted' | 'qualified' | 'won' | 'lost'
+  status: (typeof LEAD_STATUSES)[number]
   source: 'whatsapp' | 'web' | 'calendar' | 'manual'
   ownerId?: string
   createdAt: FirebaseFirestore.FieldValue

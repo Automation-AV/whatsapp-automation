@@ -64,9 +64,9 @@ export const updateLeadFunction =
           ...data
         } = req.body ?? {}
 
-        if (!leadId) {
+        if (typeof leadId !== 'string' || !leadId || leadId.includes('/')) {
           res.status(400).json({
-            error: 'leadId is required',
+            error: 'A valid leadId is required',
           })
           return
         }

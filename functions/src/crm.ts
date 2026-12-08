@@ -1,4 +1,6 @@
 import * as admin from 'firebase-admin'
+import { HttpError } from './auth'
+import { LEAD_STATUSES, type Lead } from './types'
 
 const db = admin.firestore()
 
@@ -20,11 +22,26 @@ export async function createLead(companyId: string, lead: any) {
 }
 
 export async function updateLead(companyId: string, leadId: string, data: any) {
+  if (
+    Object.keys(data).some((field) => field.startsWith('status.')) ||
+    (Object.prototype.hasOwnProperty.call(data, 'status') &&
+      !LEAD_STATUSES.includes(data.status as Lead['status']))
+  ) {
+    throw new HttpError(400, 'Invalid lead status')
+  }
+
   const leadDoc = db.collection('companies').doc(companyId).collection('leads').doc(leadId)
-  await leadDoc.update({
-    ...data,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp()
-  })
+  try {
+    await leadDoc.update({
+      ...data,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    })
+  } catch (error) {
+    if ((error as { code?: number })?.code === 5) {
+      throw new HttpError(404, 'Lead not found')
+    }
+    throw error
+  }
   return { id: leadId }
 }
 
