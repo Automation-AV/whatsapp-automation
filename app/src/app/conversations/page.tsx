@@ -1,102 +1,276 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { collection, getDocs, limit, orderBy, query as firestoreQuery } from 'firebase/firestore'
-import {
-  ChatList,
-  ContactPanel,
-  ConversationLayout,
-  ConversationView,
-  type ConversationSummary,
-} from '@/components/conversations'
+import { useEffect, useRef, useState } from 'react'
+import { doc, onSnapshot } from 'firebase/firestore'
+import { ChatList, ContactPanel, ConversationLayout, ConversationView, type ConversationSummary } from '@/components/conversations'
+import { conversationStatuses, type HistoryMessage } from '@/components/conversations/types'
 import PageContainer from '@/components/layout/PageContainer'
 import PageHeader from '@/components/layout/PageHeader'
-import Badge from '@/components/ui/Badge'
-import { useUserProfile } from '@/hooks/useUserProfile'
+import Button from '@/components/ui/Button'
+import { useAuthState } from '@/hooks/useAuth'
+import { postJson } from '@/lib/apiClient'
 import { db } from '@/lib/firebaseClient'
+import type { UserProfile } from '@/lib/profileService'
 
-export default function ConversationsPage() {
-  const { profile, loading } = useUserProfile()
-  const companyId = profile?.companyId
-  const [conversations, setConversations] = useState<ConversationSummary[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [error, setError] = useState('')
+type Option = { id: string; name: string | null }
+type Page<T> = { items: T[]; nextCursor: string | null }
+type ContactKind = 'clients' | 'leads'
+const selectClass = 'w-full rounded-xl border border-ava-border bg-ava-background px-3 py-2 text-sm text-ava-text'
+
+function usePage<T extends { id: string }>(companyId: string, action: string, parameter = '') {
+  const [result, setResult] = useState<Page<T>>({ items: [], nextCursor: null })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [request, setRequest] = useState<{ cursor?: string }>({})
+  const controller = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    if (!companyId) return
-
-    setError('')
-    getDocs(
-      firestoreQuery(
-        collection(db, 'companies', companyId, 'whatsappThreads'),
-        orderBy('lastUpdated', 'desc'),
-        limit(50),
-      ),
-    )
-      .then((snapshot) => {
-        const records = snapshot.docs.map((document) => {
-          const data = document.data()
-
-          return {
-            id: document.id,
-            lastText: typeof data.lastText === 'string' ? data.lastText : undefined,
-            lastDirection: typeof data.lastDirection === 'string' ? data.lastDirection : undefined,
-            lastUpdated: data.lastUpdated,
-          }
-        })
-
-        setConversations(records)
-        setSelectedId((current) => current ?? records[0]?.id ?? null)
+    const abort = new AbortController()
+    controller.current = abort
+    const cursor = request.cursor
+    const filter = action === 'history' ? { threadId: parameter }
+      : action === 'contacts' ? { kind: parameter } : {}
+    postJson('manageConversations', { companyId, action, cursor, ...filter }, { signal: abort.signal })
+      .then((page: Page<T>) => {
+        if (abort.signal.aborted) return
+        setResult((previous) => ({
+          items: cursor
+            ? [...new Map([...previous.items, ...page.items].map((item) => [item.id, item])).values()]
+            : page.items,
+          nextCursor: page.nextCursor,
+        }))
       })
-      .catch(() => setError('No se pudieron cargar las conversaciones.'))
-  }, [companyId])
+      .catch(() => { if (!abort.signal.aborted) setError(true) })
+      .finally(() => { if (!abort.signal.aborted) setLoading(false) })
+    return () => abort.abort()
+  }, [companyId, action, parameter, request])
 
-  const filteredConversations = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase()
-    if (!normalizedQuery) return conversations
+  function load(cursor?: string) {
+    controller.current?.abort()
+    setLoading(true)
+    setError(false)
+    setRequest({ cursor })
+  }
 
-    return conversations.filter((conversation) =>
-      [conversation.id, conversation.lastText]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(normalizedQuery)),
-    )
-  }, [conversations, searchQuery])
+  return { ...result, loading, error, load }
+}
 
-  const selectedConversation =
-    conversations.find((conversation) => conversation.id === selectedId) ?? null
+function PageControls({ page, label }: {
+  page: { loading: boolean; error: boolean; nextCursor: string | null; load: (cursor?: string) => void }
+  label: string
+}) {
+  return (
+    <div className="space-y-2 text-sm">
+      {page.loading && <p role="status">Cargando {label}…</p>}
+      {page.error && <>
+        <p role="alert" className="text-rose-300">No se pudo cargar {label}.</p>
+        <Button type="button" variant="secondary" onClick={() => page.load()}>Reintentar</Button>
+      </>}
+      {page.nextCursor && !page.loading && !page.error &&
+        <Button type="button" variant="secondary" onClick={() => page.load(page.nextCursor!)}>Cargar más</Button>}
+    </div>
+  )
+}
 
-  if (loading) {
-    return <div className="py-16 text-center text-ava-textSecondary">Cargando conversaciones...</div>
+export default function ConversationsPage() {
+  const { user, loading } = useAuthState()
+  if (loading) return <p role="status">Cargando sesión…</p>
+  if (!user) return <p>Inicia sesión para consultar las conversaciones.</p>
+  return <CompanyConversations key={user.uid} uid={user.uid} />
+}
+
+function CompanyConversations({ uid }: { uid: string }) {
+  const [profile, setProfile] = useState<Pick<UserProfile, 'companyId' | 'role'> | null>()
+  const [error, setError] = useState(false)
+  useEffect(() => onSnapshot(doc(db, 'users', uid), (snapshot) => {
+    setProfile(snapshot.exists() ? snapshot.data() as UserProfile : null)
+  }, () => {
+    setProfile(null)
+    setError(true)
+  }), [uid])
+
+  if (error) return <p role="alert">No se pudo consultar el perfil.</p>
+  if (profile === undefined) return <p role="status">Cargando perfil…</p>
+  if (!profile?.companyId || !['owner', 'admin', 'manager', 'agent'].includes(profile.role)) {
+    return <p>No tienes acceso al centro de conversaciones.</p>
+  }
+  return <Workspace key={`${profile.companyId}:${profile.role}`} companyId={profile.companyId} canAssign={profile.role !== 'agent'} />
+}
+
+function Workspace({ companyId, canAssign }: { companyId: string; canAssign: boolean }) {
+  const list = usePage<ConversationSummary>(companyId, 'list')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [createdThread, setCreatedThread] = useState<ConversationSummary | null>(null)
+  const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [fault, setFault] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [updates, setUpdates] = useState<Record<string, Partial<ConversationSummary>>>({})
+  const mutation = useRef<AbortController | null>(null)
+  useEffect(() => () => mutation.current?.abort(), [])
+
+  const rows = createdThread && !list.items.some((row) => row.id === createdThread.id)
+    ? [createdThread, ...list.items]
+    : list.items
+  const conversations = rows.map((row) => ({ ...row, ...updates[row.id] }))
+  const selected = conversations.find((row) => row.id === selectedId) ?? null
+  const filter = query.trim().toLowerCase()
+  const visible = conversations.filter((row) => [row.id, row.contactName, row.lastText]
+    .some((value) => value?.toLowerCase().includes(filter)))
+
+  async function mutate(payload: Record<string, unknown>, apply: (result: { id: string; created?: boolean; conversation?: ConversationSummary }) => string) {
+    if (mutation.current) return
+    const abort = new AbortController()
+    mutation.current = abort
+    setBusy(true)
+    setNotice('')
+    setFault('')
+    try {
+      const result = await postJson('manageConversations', { ...payload, companyId }, { signal: abort.signal })
+      if (!abort.signal.aborted) setNotice(apply(result))
+    } catch {
+      if (!abort.signal.aborted) setFault('No se pudo guardar el cambio. Comprueba el acceso y vuelve a intentarlo.')
+    } finally {
+      if (!abort.signal.aborted) {
+        mutation.current = null
+        setBusy(false)
+      }
+    }
   }
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Centro de conversaciones"
-        subtitle="Consulta la actividad reciente del canal de WhatsApp y el contexto de cada contacto."
-        actions={<Badge color="blue">{conversations.length} conversaciones</Badge>}
+      <PageHeader title="Centro de conversaciones"
+        subtitle="Gestiona el historial de WhatsApp y las conversaciones internas de prueba."
+        actions={<Button type="button" disabled={busy} onClick={() => setCreating(!creating)}>
+          {creating ? 'Cancelar' : 'Nueva conversación'}
+        </Button>}
       />
-
-      {error ? (
-        <p className="rounded-2xl border border-rose-400/20 bg-rose-400/10 px-5 py-4 text-sm text-rose-200">
-          {error}
-        </p>
-      ) : null}
-
+      {notice && <p role="status" className="text-emerald-300">{notice}</p>}
+      {fault && <p role="alert" className="text-rose-300">{fault}</p>}
+      {creating && <CreateConversation companyId={companyId} busy={busy} onCreate={(kind, contactId) =>
+        mutate({ action: 'create', kind, contactId }, (result) => {
+          setCreating(false)
+          setCreatedThread(result.conversation ?? null)
+          setSelectedId(result.id)
+          setQuery('')
+          list.load()
+          return result.created ? 'Conversación interna creada.' : 'Ya existe una conversación interna para este contacto.'
+        })} />}
       <ConversationLayout
-        chatList={
-          <ChatList
-            conversations={filteredConversations}
-            selectedId={selectedId}
-            query={searchQuery}
-            onQueryChange={setSearchQuery}
-            onSelect={(conversation) => setSelectedId(conversation.id)}
-          />
-        }
-        conversationView={<ConversationView conversation={selectedConversation} />}
-        contactPanel={<ContactPanel conversation={selectedConversation} />}
+        chatList={<>
+          <ChatList conversations={visible} selectedId={selectedId} query={query}
+            onQueryChange={setQuery} onSelect={(conversation) => setSelectedId(conversation.id)} />
+          <div className="p-4">
+            <PageControls page={list} label="las conversaciones" />
+            <Button type="button" variant="ghost" disabled={list.loading} onClick={() => { setUpdates({}); setCreatedThread(null); list.load() }}>Actualizar bandeja</Button>
+          </div>
+        </>}
+        conversationView={selected
+          ? <History key={selected.id} companyId={companyId} conversation={selected} />
+          : <ConversationView conversation={null} messages={[]} />}
+        contactPanel={<ContactPanel conversation={selected}>
+          {selected && <>
+            <label className="block space-y-1">
+              <span>Estado</span>
+              <select className={selectClass} value={selected.status} disabled={busy} onChange={(event) => {
+                const status = event.target.value as ConversationSummary['status']
+                void mutate({ action: 'setStatus', threadId: selected.id, status }, () => {
+                  setUpdates((previous) => ({ ...previous, [selected.id]: { ...previous[selected.id], status } }))
+                  return 'Estado actualizado.'
+                })
+              }}>
+                {Object.entries(conversationStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            {canAssign ? <AgentPicker key={selected.id} companyId={companyId} current={selected.agentId}
+              busy={busy} onAssign={(agentId) =>
+                mutate({ action: 'assign', threadId: selected.id, agentId }, () => {
+                  setUpdates((previous) => ({ ...previous, [selected.id]: { ...previous[selected.id], agentId } }))
+                  return 'Agente asignado.'
+                })} />
+              : <p className="text-sm">Agente asignado · {selected.agentId || 'Sin asignar'}</p>}
+          </>}
+        </ContactPanel>}
       />
     </PageContainer>
+  )
+}
+
+function History({ companyId, conversation }: { companyId: string; conversation: ConversationSummary }) {
+  const page = usePage<HistoryMessage>(companyId, 'history', conversation.id)
+  return <ConversationView conversation={conversation} messages={page.items}
+    empty={!page.loading && !page.error && !page.items.length}
+    controls={<>
+      <PageControls page={page} label="el historial" />
+      <Button type="button" variant="ghost" disabled={page.loading} onClick={() => page.load()}>Actualizar historial</Button>
+    </>} />
+}
+
+function CreateConversation({ companyId, busy, onCreate }: {
+  companyId: string
+  busy: boolean
+  onCreate: (kind: ContactKind, id: string) => void
+}) {
+  const [kind, setKind] = useState<ContactKind>('clients')
+  return (
+    <div className="space-y-3 rounded-2xl border border-ava-border bg-ava-surface p-5">
+      <label className="block space-y-1">
+        <span>Tipo de contacto</span>
+        <select className={selectClass} value={kind} disabled={busy} onChange={(event) => setKind(event.target.value as ContactKind)}>
+          <option value="clients">Clientes</option>
+          <option value="leads">Contactos del CRM</option>
+        </select>
+      </label>
+      <ContactPicker key={kind} companyId={companyId} kind={kind} busy={busy} onCreate={(id) => onCreate(kind, id)} />
+    </div>
+  )
+}
+
+function ContactPicker({ companyId, kind, busy, onCreate }: {
+  companyId: string
+  kind: ContactKind
+  busy: boolean
+  onCreate: (id: string) => void
+}) {
+  const page = usePage<Option>(companyId, 'contacts', kind)
+  const [id, setId] = useState('')
+  return (
+    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (id && !busy) onCreate(id) }}>
+      <label className="block space-y-1">
+        <span>Contacto</span>
+        <select className={selectClass} required value={id} disabled={busy} onChange={(event) => setId(event.target.value)}>
+          <option value="">Selecciona un contacto</option>
+          {page.items.map((item) => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}
+        </select>
+      </label>
+      <PageControls page={page} label="los contactos" />
+      {!page.loading && !page.error && !page.items.length && <p>No hay registros de este tipo en el CRM.</p>}
+      <Button type="submit" disabled={!id || busy}>{busy ? 'Guardando…' : 'Crear prueba interna'}</Button>
+    </form>
+  )
+}
+
+function AgentPicker({ companyId, current, busy, onAssign }: {
+  companyId: string
+  current: string | null
+  busy: boolean
+  onAssign: (id: string) => void
+}) {
+  const page = usePage<Option>(companyId, 'agents')
+  return (
+    <div className="space-y-2">
+      <label className="block space-y-1">
+        <span>Agente asignado</span>
+        <select className={selectClass} value={current ?? ''} disabled={busy} onChange={(event) => onAssign(event.target.value)}>
+          <option value="" disabled>Sin asignar</option>
+          {current && !page.items.some((agent) => agent.id === current) && <option value={current}>{current}</option>}
+          {page.items.map((agent) => <option key={agent.id} value={agent.id}>{agent.name || agent.id}</option>)}
+        </select>
+      </label>
+      <PageControls page={page} label="los agentes" />
+      {!page.loading && !page.error && !page.items.length && <p>No hay agentes disponibles.</p>}
+    </div>
   )
 }

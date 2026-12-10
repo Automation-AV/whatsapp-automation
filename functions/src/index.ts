@@ -15,6 +15,7 @@ import { recordIncomingWhatsAppMessage, recordWhatsAppStatus, sendWhatsAppMessag
 import { handleMetaWebhook } from './metaWebhookHandler'
 
 export { manageAgents } from './agentFunction'
+export { manageConversations } from './conversationFunction'
 export { createLeadFunction, updateLeadFunction, getClientFunction, listLeadsFunction } from './crmFunction'
 export { onboardUser } from './onboarding'
 export { updateSubscription } from './subscriptionFunction'

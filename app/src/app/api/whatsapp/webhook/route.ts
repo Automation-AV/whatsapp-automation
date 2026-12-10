@@ -66,7 +66,7 @@ const handlers = createWhatsAppWebhookHandlers({
     process.env.WHATSAPP_PHONE_NUMBER_ID,
   getRequiredConfiguredPhoneNumberId:
     getConfiguredWhatsAppPhoneNumberId,
-  processIncomingMessage,
+  processIncomingMessage: (input) => processIncomingMessage({ ...input, origin: "provider" }),
   sendWhatsAppText,
   messageStore: whatsappMessageStore,
   extractMessages: extractWhatsAppWebhookMessages,

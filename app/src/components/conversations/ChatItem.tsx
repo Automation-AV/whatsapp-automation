@@ -11,7 +11,7 @@ export default function ChatItem({
   selected,
   onSelect,
 }: ChatItemProps) {
-  const outbound = conversation.lastDirection === 'outbound'
+  const name = conversation.contactName || conversation.id
 
   return (
     <button
@@ -26,16 +26,16 @@ export default function ChatItem({
     >
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-cyan-400/20 bg-cyan-400/10 text-sm font-semibold text-cyan-200">
-          {conversation.id.slice(0, 2).toUpperCase()}
+          {name.slice(0, 2).toUpperCase()}
         </span>
 
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ava-text">
-            Contacto {conversation.id}
+            {name}
           </span>
           <span className="mt-1 block truncate text-xs text-ava-textMuted">
-            {outbound ? 'AVA: ' : ''}
-            {conversation.lastText || 'Mensaje no textual'}
+            {conversation.kind === 'internal' ? 'Prueba interna' : 'WhatsApp'}
+            {conversation.lastText && ` · ${conversation.lastText}`}
           </span>
         </span>
 

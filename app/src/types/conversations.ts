@@ -9,6 +9,8 @@ export type ConversationChannel =
 export type MessageDirection = "inbound" | "outbound";
 
 export type MessageStatus =
+  | "simulated"
+  | "internal"
   | "received"
   | "processed"
   | "sent"
@@ -29,6 +31,7 @@ export interface ConversationMessage {
   companyId: string;
   channel: ConversationChannel;
   direction: MessageDirection;
+  origin: "simulated" | "internal" | "provider";
   status: MessageStatus;
   text: string;
   contact: ConversationContact;
@@ -49,6 +52,7 @@ export interface ConversationThread {
 }
 
 export interface IncomingConversationInput {
+  origin?: ConversationMessage["origin"];
   companyId: string;
   channel: ConversationChannel;
   contact: ConversationContact;

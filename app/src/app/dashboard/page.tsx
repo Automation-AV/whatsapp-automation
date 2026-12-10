@@ -126,10 +126,10 @@ export default function DashboardPage() {
           description="Oportunidades registradas en el CRM"
         />
         <MetricCard
-          eyebrow="WhatsApp"
+          eyebrow="Bandeja"
           label="Conversaciones"
           value={conversations}
-          description="Hilos disponibles en el centro de conversaciones"
+          description="Hilos de WhatsApp y pruebas internas"
         />
         <MetricCard
           eyebrow="Servicios"
@@ -212,7 +212,7 @@ export default function DashboardPage() {
               </p>
 
               <p className="mt-2 text-sm leading-6 text-ava-textSecondary">
-                Consulta el historial operativo del canal de WhatsApp.
+                Consulta el historial de WhatsApp y gestiona las pruebas internas.
               </p>
 
               <Link

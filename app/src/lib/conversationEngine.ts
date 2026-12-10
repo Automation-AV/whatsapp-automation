@@ -69,6 +69,7 @@ export function processIncomingMessage(
     throw new Error("El mensaje no puede estar vacío.");
   }
 
+  const origin = input.origin ?? "simulated";
   const threadId = `${input.channel}_${input.contact.id}`;
 
   const incomingMessage: ConversationMessage = {
@@ -77,7 +78,8 @@ export function processIncomingMessage(
     companyId: input.companyId,
     channel: input.channel,
     direction: "inbound",
-    status: "processed",
+    origin,
+    status: origin === "provider" ? "processed" : origin,
     text,
     contact: input.contact,
     createdAt,
@@ -90,7 +92,8 @@ export function processIncomingMessage(
     companyId: input.companyId,
     channel: input.channel,
     direction: "outbound",
-    status: "sent",
+    origin: "simulated",
+    status: "simulated",
     text: buildAutomatedReply(text),
     contact: input.contact,
     createdAt: new Date().toISOString(),
