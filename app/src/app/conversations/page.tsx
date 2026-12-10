@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { ChatList, ContactPanel, ConversationLayout, ConversationView, type ConversationSummary } from '@/components/conversations'
+import ConversationContactDetails from '@/components/conversations/ConversationContactDetails'
+import type { ConversationPanel } from '@/components/conversations/ConversationLayout'
+import { useAppShellRuntime } from '@/components/shell/AppShellContext'
 import { conversationStatuses, type HistoryMessage } from '@/components/conversations/types'
 import PageContainer from '@/components/layout/PageContainer'
-import PageHeader from '@/components/layout/PageHeader'
 import Button from '@/components/ui/Button'
 import { useAuthState } from '@/hooks/useAuth'
 import { postJson } from '@/lib/apiClient'
@@ -99,6 +101,7 @@ function CompanyConversations({ uid }: { uid: string }) {
 
 function Workspace({ companyId, canAssign }: { companyId: string; canAssign: boolean }) {
   const list = usePage<ConversationSummary>(companyId, 'list')
+  const [activePanel, setActivePanel] = useState<ConversationPanel>('inbox')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [createdThread, setCreatedThread] = useState<ConversationSummary | null>(null)
   const [query, setQuery] = useState('')
@@ -140,38 +143,48 @@ function Workspace({ companyId, canAssign }: { companyId: string; canAssign: boo
   }
 
   return (
-    <PageContainer>
-      <PageHeader title="Centro de conversaciones"
-        subtitle="Gestiona el historial de WhatsApp y las conversaciones internas de prueba."
-        actions={<Button type="button" disabled={busy} onClick={() => setCreating(!creating)}>
-          {creating ? 'Cancelar' : 'Nueva conversación'}
-        </Button>}
-      />
-      {notice && <p role="status" className="text-emerald-300">{notice}</p>}
-      {fault && <p role="alert" className="text-rose-300">{fault}</p>}
-      {creating && <CreateConversation companyId={companyId} busy={busy} onCreate={(kind, contactId) =>
-        mutate({ action: 'create', kind, contactId }, (result) => {
-          setCreating(false)
-          setCreatedThread(result.conversation ?? null)
-          setSelectedId(result.id)
-          setQuery('')
-          list.load()
-          return result.created ? 'Conversación interna creada.' : 'Ya existe una conversación interna para este contacto.'
-        })} />}
-      <ConversationLayout
-        chatList={<>
-          <ChatList conversations={visible} selectedId={selectedId} query={query}
-            onQueryChange={setQuery} onSelect={(conversation) => setSelectedId(conversation.id)} />
-          <div className="p-4">
-            <PageControls page={list} label="las conversaciones" />
-            <Button type="button" variant="ghost" disabled={list.loading} onClick={() => { setUpdates({}); setCreatedThread(null); list.load() }}>Actualizar bandeja</Button>
+    <PageContainer className="flex h-[calc(100dvh-8rem)] min-h-[36rem] min-w-0 flex-col gap-4 !space-y-0 lg:h-[calc(100dvh-10rem)]">
+      <div className="shrink-0 space-y-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-ava-border pb-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-ava-text sm:text-2xl">Centro de conversaciones</h1>
+            <p className="mt-1 text-sm text-ava-textSecondary">WhatsApp y pruebas internas</p>
           </div>
-        </>}
+          <Button type="button" disabled={busy} onClick={() => setCreating(!creating)}>
+            {creating ? 'Cancelar' : 'Nueva conversación'}
+          </Button>
+        </header>
+        {notice && <p role="status" className="text-emerald-300">{notice}</p>}
+        {fault && <p role="alert" className="text-rose-300">{fault}</p>}
+        {creating && <CreateConversation companyId={companyId} busy={busy} onCreate={(kind, contactId) =>
+          mutate({ action: 'create', kind, contactId }, (result) => {
+            setCreating(false)
+            setCreatedThread(result.conversation ?? null)
+            setSelectedId(result.id)
+            setActivePanel('history')
+            setQuery('')
+            list.load()
+            return result.created ? 'Conversación interna creada.' : 'Ya existe una conversación interna para este contacto.'
+          })} />}
+      </div>
+      <ConversationLayout
+        activePanel={selected ? activePanel : 'inbox'}
+        hasConversation={Boolean(selected)}
+        onPanelChange={setActivePanel}
+        chatList={<ChatList conversations={visible} selectedId={selectedId} query={query} loading={list.loading}
+          onQueryChange={setQuery} onSelect={(conversation) => { setSelectedId(conversation.id); setActivePanel('history') }}
+          footer={<>
+            <PageControls page={list} label="las conversaciones" />
+            <Button type="button" variant="ghost" disabled={list.loading} onClick={() => { setUpdates({}); list.load() }}>Actualizar bandeja</Button>
+          </>}
+        />}
         conversationView={selected
-          ? <History key={selected.id} companyId={companyId} conversation={selected} />
+          ? <History key={selected.id} companyId={companyId} conversation={selected}
+              visible={activePanel === 'history'} onRecorded={() => list.load()} />
           : <ConversationView conversation={null} messages={[]} />}
         contactPanel={<ContactPanel conversation={selected}>
           {selected && <>
+            <ConversationContactDetails key={selected.id} companyId={companyId} threadId={selected.id} />
             <label className="block space-y-1">
               <span>Estado</span>
               <select className={selectClass} value={selected.status} disabled={busy} onChange={(event) => {
@@ -198,14 +211,44 @@ function Workspace({ companyId, canAssign }: { companyId: string; canAssign: boo
   )
 }
 
-function History({ companyId, conversation }: { companyId: string; conversation: ConversationSummary }) {
+function History({ companyId, conversation, visible, onRecorded }: {
+  companyId: string
+  conversation: ConversationSummary
+  visible: boolean
+  onRecorded: () => void
+}) {
   const page = usePage<HistoryMessage>(companyId, 'history', conversation.id)
+  const { runtime } = useAppShellRuntime()
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  const isInternal = conversation.kind === 'internal'
+  const integration = runtime?.company.id === companyId ? runtime.integrations.whatsapp : null
+  const connected = integration?.enabled && integration.configured && integration.connectionStatus === 'connected'
+  const disabledReason = isInternal ? undefined : !integration
+    ? 'No se pudo confirmar la conexión de WhatsApp. Envíos deshabilitados.'
+    : connected ? 'WhatsApp conectado. Envíos deshabilitados.' : 'WhatsApp no conectado. Envíos deshabilitados.'
+
+  async function record(text: string, requestId: string) {
+    const request = new AbortController()
+    pending.current = request
+    try {
+      await postJson('manageConversations', {
+        companyId, action: 'addInternalMessage', threadId: conversation.id, text, requestId,
+      }, { signal: request.signal })
+      if (!request.signal.aborted) {
+        page.load()
+        onRecorded()
+      }
+    } finally {
+      if (pending.current === request) pending.current = null
+    }
+  }
+
   return <ConversationView conversation={conversation} messages={page.items}
+    visible={visible} onSend={isInternal ? record : undefined} disabledReason={disabledReason}
     empty={!page.loading && !page.error && !page.items.length}
-    controls={<>
-      <PageControls page={page} label="el historial" />
-      <Button type="button" variant="ghost" disabled={page.loading} onClick={() => page.load()}>Actualizar historial</Button>
-    </>} />
+    controls={<PageControls page={page} label="el historial" />}
+    onRefresh={() => page.load()} refreshing={page.loading} />
 }
 
 function CreateConversation({ companyId, busy, onCreate }: {

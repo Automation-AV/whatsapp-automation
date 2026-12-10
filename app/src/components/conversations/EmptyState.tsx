@@ -1,6 +1,6 @@
 export default function EmptyState() {
   return (
-    <div className="flex h-full min-h-[420px] items-center justify-center px-6">
+    <div className="flex h-full min-h-0 items-center justify-center px-6">
 
       <div className="text-center">
 

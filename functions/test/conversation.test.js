@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
 const { test } = require('node:test')
 const admin = require('firebase-admin')
 const { handleManageConversations } = require('../lib/conversationFunction')
@@ -118,6 +119,43 @@ test('conversation runtime persists data and isolates tenants using Firebase Aut
   assert.equal(saved.get('contactId'), 'client')
   assert.equal((await call('list', {}, other)).body.items.length, 0)
 
+  await company.collection('clients').doc('client').update({ phone: '+34900000000', email: 'cliente@example.test' })
+  assert.deepEqual((await call('contact', { threadId }, agent)).body.contact, {
+    kind: 'clients', name: 'Cliente A', phone: '+34900000000', email: 'cliente@example.test',
+  })
+  assert.equal((await call('contact', { threadId }, other)).status, 404)
+  const internal = { threadId, requestId: randomUUID(), text: ' Prueba interna\nSegunda línea ' }
+  assert.equal((await request({ action: 'addInternalMessage', ...internal })).status, 401)
+  assert.equal((await call('addInternalMessage', internal, viewer)).status, 403)
+  assert.equal((await call('addInternalMessage', internal, other)).status, 404)
+  for (const invalid of [' ', 'x'.repeat(2001), '\u0000texto', 1]) {
+    assert.equal((await call('addInternalMessage', { ...internal, text: invalid })).status, 400)
+  }
+  assert.equal((await call('addInternalMessage', { ...internal, requestId: '../invalid' })).status, 400)
+  assert.equal((await call('addInternalMessage', { ...internal, status: 'sent' })).status, 400)
+  const writes = await Promise.all([
+    call('addInternalMessage', internal, agent),
+    call('addInternalMessage', internal, agent),
+  ])
+  assert.deepEqual(writes.map((reply) => reply.status).sort(), [200, 201])
+  assert.equal(writes[0].body.id, writes[1].body.id)
+  assert.equal((await call('addInternalMessage', { ...internal, text: 'Texto distinto' }, agent)).status, 409)
+  assert.equal((await call('addInternalMessage', internal, owner)).status, 409)
+  const rows = (await call('history', { threadId })).body.items
+  assert.equal(rows.length, 1)
+  assert.deepEqual({ ...rows[0], createdAt: Boolean(rows[0].createdAt) }, {
+    id: writes[0].body.id, kind: 'internal', direction: 'outbound',
+    status: 'recorded', text: internal.text.trim(), createdAt: true,
+  })
+  const updated = await saved.ref.get()
+  assert.equal(updated.get('lastText'), internal.text.trim())
+  assert.equal(updated.get('lastDirection'), 'outbound')
+  assert.equal(updated.get('status'), 'closed')
+  assert.equal(updated.get('agentId'), 'agent')
+  await company.collection('clients').doc('client').delete()
+  assert.equal((await call('addInternalMessage', { ...internal, requestId: randomUUID() }, agent)).status, 404)
+  assert.equal((await call('addInternalMessage', internal, agent)).status, 200)
+
   const legacyId = '34000000000'
   const legacy = company.collection('whatsappThreads').doc(legacyId)
   await recordIncomingWhatsAppMessage(companyId, 'test-phone', {
@@ -126,6 +164,8 @@ test('conversation runtime persists data and isolates tenants using Firebase Aut
     type: 'text',
     text: { body: 'Mensaje real de prueba' },
   })
+  assert.equal((await call('addInternalMessage', { ...internal, threadId: legacyId })).status, 409)
+  assert.equal((await call('contact', { threadId: legacyId })).body.phone, '+34000000000')
   const unconfirmed = legacy.collection('messages').doc('local-attempt')
   await unconfirmed.set({ direction: 'outbound', status: 'sent', createdAt: admin.firestore.Timestamp.now() })
   const newest = (await call('history', { threadId: legacyId, limit: 1 })).body

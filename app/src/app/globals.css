@@ -1108,3 +1108,73 @@ main.bg-ava-background,
     opacity: 0.46;
   }
 }
+
+.ava-conversations {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 21rem;
+  container: conversations / inline-size;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ava-border);
+  border-radius: 1.5rem;
+  background: var(--ava-background);
+}
+
+.ava-conversation-navigation {
+  flex: none;
+}
+
+.ava-conversation-grid {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.ava-conversation-grid > section {
+  display: none;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ava-conversation-grid[data-panel="inbox"] > #conversation-inbox,
+.ava-conversation-grid[data-panel="history"] > #conversation-history,
+.ava-conversation-grid[data-panel="contact"] > #conversation-contact {
+  display: block;
+}
+
+@container conversations (min-width: 38rem) {
+  .ava-conversation-grid {
+    grid-template-columns: minmax(12rem, 27%) minmax(0, 1fr);
+  }
+
+  .ava-conversation-grid > #conversation-inbox,
+  .ava-conversation-grid:not([data-panel="contact"]) > #conversation-history {
+    display: block;
+  }
+
+  .ava-conversation-grid > #conversation-inbox {
+    border-inline-end: 1px solid var(--ava-border);
+  }
+}
+
+@container conversations (min-width: 55rem) {
+  .ava-conversation-navigation {
+    display: none;
+  }
+
+  .ava-conversation-grid {
+    grid-template-columns: minmax(13rem, 24%) minmax(0, 1fr) minmax(13rem, 23%);
+  }
+
+  .ava-conversation-grid[data-panel] > section[id] {
+    display: block;
+  }
+
+  .ava-conversation-grid > #conversation-contact {
+    border-inline-start: 1px solid var(--ava-border);
+  }
+}

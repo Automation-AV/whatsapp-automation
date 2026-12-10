@@ -9,6 +9,8 @@ const operations = {
   history: { roles: STAFF, fields: ['threadId', 'limit', 'cursor'] },
   contacts: { roles: STAFF, fields: ['kind', 'limit', 'cursor'] },
   agents: { roles: MANAGERS, fields: ['limit', 'cursor'] },
+  contact: { roles: STAFF, fields: ['threadId'] },
+  addInternalMessage: { roles: STAFF, fields: ['threadId', 'requestId', 'text'] },
   create: { roles: STAFF, fields: ['kind', 'contactId'] },
   setStatus: { roles: STAFF, fields: ['threadId', 'status'] },
   assign: { roles: MANAGERS, fields: ['threadId', 'agentId'] },
@@ -85,6 +87,27 @@ function messageSummary(document: FirebaseFirestore.QueryDocumentSnapshot) {
   }
 }
 
+function linkedContact(company: FirebaseFirestore.DocumentReference, thread: FirebaseFirestore.DocumentSnapshot) {
+  const kind = thread.get('contactKind')
+  const id = thread.get('contactId')
+  if (thread.get('kind') !== 'internal' || (kind !== 'clients' && kind !== 'leads') || typeof id !== 'string') {
+    return null
+  }
+  return company.collection(kind).doc(identifier(id, 'contactId'))
+}
+
+function internalMessageInput(body: Record<string, unknown>) {
+  const requestId = body.requestId
+  if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId)) {
+    throw new HttpError(400, 'Invalid requestId')
+  }
+  if (typeof body.text !== 'string' || body.text.length > 2000 ||
+    !body.text.trim() || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(body.text)) {
+    throw new HttpError(400, 'Invalid message text')
+  }
+  return { requestId, messageText: body.text.trim() }
+}
+
 export async function handleManageConversations(req: any, res: any): Promise<void> {
   if (handleCors(req, res)) return
   res.setHeader('Cache-Control', 'no-store')
@@ -156,6 +179,55 @@ export async function handleManageConversations(req: any, res: any): Promise<voi
       if (!(await thread.get()).exists) throw new HttpError(404, 'Conversation not found')
       const { docs, nextCursor } = await page(thread.collection('messages'), body, 'createdAt')
       res.json({ items: docs.map(messageSummary), nextCursor })
+      return
+    }
+
+    if (action === 'contact') {
+      const current = await thread.get()
+      if (!current.exists) throw new HttpError(404, 'Conversation not found')
+      const reference = linkedContact(company, current)
+      const contact = await reference?.get()
+      res.json({
+        contact: contact?.exists ? {
+          kind: contact.ref.parent.id,
+          name: text(contact.get('name')),
+          phone: text(contact.get('phone')),
+          email: text(contact.get('email')),
+        } : null,
+        phone: current.get('kind') !== 'internal' && /^\+?[1-9]\d{6,14}$/.test(thread.id)
+          ? `+${thread.id.replace(/^\+/, '')}` : null,
+      })
+      return
+    }
+
+    if (action === 'addInternalMessage') {
+      const { requestId, messageText } = internalMessageInput(body)
+      const message = thread.collection('messages').doc(`internal_${requestId}`)
+      const created = await db.runTransaction(async (tx) => {
+        const [current, existing] = await tx.getAll(thread, message)
+        if (!current.exists) throw new HttpError(404, 'Conversation not found')
+        if (current.get('kind') !== 'internal') throw new HttpError(409, 'Internal conversation required')
+        if (existing.exists) {
+          if (existing.get('kind') !== 'internal' || existing.get('actorUid') !== caller.uid || existing.get('text') !== messageText) {
+            throw new HttpError(409, 'Request identifier already in use')
+          }
+          return false
+        }
+        const contact = linkedContact(company, current)
+        if (!contact || !(await tx.get(contact)).exists) throw new HttpError(404, 'Contact not found')
+        const createdAt = admin.firestore.FieldValue.serverTimestamp()
+        tx.create(message, {
+          kind: 'internal',
+          direction: 'outbound',
+          status: 'recorded',
+          text: messageText,
+          actorUid: caller.uid,
+          createdAt,
+        })
+        tx.update(thread, { lastText: messageText, lastDirection: 'outbound', lastUpdated: createdAt })
+        return true
+      })
+      res.status(created ? 201 : 200).json({ id: message.id, created })
       return
     }
 

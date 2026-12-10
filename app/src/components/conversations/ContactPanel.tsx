@@ -10,7 +10,7 @@ interface ContactPanelProps {
 export default function ContactPanel({ conversation, children }: ContactPanelProps) {
   const name = conversation?.contactName || conversation?.id
   return (
-    <aside className="h-full bg-ava-surface/40 p-5">
+    <aside className="h-full overflow-y-auto overscroll-contain bg-ava-surface/40 p-4 [overflow-wrap:anywhere]">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ava-textMuted">
         Contacto
       </p>
@@ -22,7 +22,7 @@ export default function ContactPanel({ conversation, children }: ContactPanelPro
           </div>
 
           <div>
-            <p className="break-all text-lg font-semibold text-ava-text">
+            <p className="text-lg font-semibold text-ava-text">
               {name}
             </p>
             <p className="mt-1 text-sm text-ava-textSecondary">
