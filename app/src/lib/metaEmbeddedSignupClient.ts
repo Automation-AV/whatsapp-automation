@@ -355,7 +355,6 @@ export async function launchMetaEmbeddedSignup(
         state: configuration.state,
         nonce: configuration.nonce,
         scope: [
-          'business_management',
           'whatsapp_business_management',
           'whatsapp_business_messaging',
         ].join(','),

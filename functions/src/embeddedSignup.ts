@@ -14,7 +14,6 @@ export const EMBEDDED_SIGNUP_RATE_LIMIT = 5
 export const EMBEDDED_SIGNUP_RATE_WINDOW_MS = 10 * 60 * 1_000
 
 export const REQUIRED_EMBEDDED_SIGNUP_PERMISSIONS = [
-  'business_management',
   'whatsapp_business_management',
   'whatsapp_business_messaging',
 ] as const

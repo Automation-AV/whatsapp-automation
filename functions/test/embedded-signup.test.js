@@ -400,22 +400,42 @@ test('rejects an expired Meta token', async () => {
   )
 })
 
-test('rejects insufficient Meta permissions', async () => {
-  const setup = testSetup({
-    meta: { async inspectAccessToken() {
-      return {
-        appId: APP_ID, isValid: true,
-        expiresAtMs: NOW + 60_000, dataAccessExpiresAtMs: NOW + 60_000,
-        permissions: ['whatsapp_business_management'],
-        granularScopes: [{ permission: 'whatsapp_business_management', targetIds: [WABA_ID] }],
-      }
-    } },
-  })
+test('rejects an access token missing either WhatsApp permission', async (t) => {
+  for (const granted of ['whatsapp_business_management', 'whatsapp_business_messaging']) {
+    await t.test(`only ${granted}`, async () => {
+      const setup = testSetup({
+        meta: { async inspectAccessToken() {
+          return {
+            appId: APP_ID, isValid: true,
+            expiresAtMs: NOW + 60_000, dataAccessExpiresAtMs: NOW + 60_000,
+            permissions: [granted],
+            granularScopes: [{ permission: 'whatsapp_business_management', targetIds: [WABA_ID] }],
+          }
+        } },
+      })
+      const started = await start(setup)
+      await assert.rejects(
+        setup.service.complete(caller, completion(started)),
+        (error) => error.code === 'INSUFFICIENT_PERMISSIONS',
+      )
+      assert.equal(setup.calls.assets.length, 0)
+      assert.equal(setup.calls.storeToken.length, 0)
+    })
+  }
+})
+
+test('rejects a WABA outside the granular token grant with both WhatsApp permissions', async () => {
+  const setup = testSetup()
   const started = await start(setup)
+  const request = completion(started, {
+    sessionInfo: { wabaId: '333333333333333' },
+  })
   await assert.rejects(
-    setup.service.complete(caller, completion(started)),
-    (error) => error.code === 'INSUFFICIENT_PERMISSIONS',
+    setup.service.complete(caller, request),
+    (error) => error.code === 'WABA_NOT_AUTHORIZED',
   )
+  assert.equal(setup.calls.assets.length, 0)
+  assert.equal(setup.calls.storeToken.length, 0)
 })
 
 test('rejects a WABA not returned by Graph validation', async () => {
@@ -518,12 +538,13 @@ test('handler errors and logs never expose code, token, App Secret, state or non
   assert.deepEqual(logs, [])
 })
 
-test('Coexistence resolves and persists only an unambiguous Graph phone number', async (t) => {
+test('Meta v4 Coexistence with only waba_id and both WhatsApp permissions resolves only an unambiguous Graph phone number', async (t) => {
   const axios = require('axios')
   const { AxiosMetaEmbeddedSignupClient } = require('../lib/metaEmbeddedSignup')
   const graph = new AxiosMetaEmbeddedSignupClient({
-    appId: APP_ID, appSecret: 'synthetic-only', graphApiVersion: 'v23.0',
+    appId: APP_ID, appSecret: 'synthetic-only', graphApiVersion: 'v23.0', now: () => NOW,
   })
+  const permissions = ['whatsapp_business_management', 'whatsapp_business_messaging']
   for (const [label, data, paging, expected] of [
     ['unique', [{ id: PHONE_NUMBER_ID }], undefined, true],
     ['empty', [], undefined, false],
@@ -532,15 +553,30 @@ test('Coexistence resolves and persists only an unambiguous Graph phone number',
   ]) {
     await t.test(label, async (sub) => {
       const paths = []
+      sub.mock.method(axios, 'post', async (url) => {
+        assert.equal(new URL(url).pathname, '/v23.0/oauth/access_token')
+        return { data: { access_token: 'synthetic-access-token', expires_in: 3_600 } }
+      })
       sub.mock.method(axios, 'get', async (url) => {
         const path = new URL(url).pathname.replace('/v23.0/', '')
         paths.push(path)
+        if (path === 'debug_token') return { data: { data: {
+          app_id: APP_ID,
+          is_valid: true,
+          expires_at: (NOW + 60_000) / 1_000,
+          scopes: permissions,
+          granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: [WABA_ID] }],
+        } } }
         if (path === WABA_ID) return { data: { id: WABA_ID } }
         if (path === WABA_ID + '/phone_numbers') return { data: { data, paging } }
         if (path === PHONE_NUMBER_ID) return { data: { id: PHONE_NUMBER_ID } }
         assert.fail('Unexpected Graph request')
       })
-      const setup = testSetup({ meta: { validateAssets: graph.validateAssets.bind(graph) } })
+      const setup = testSetup({ meta: {
+        exchangeCode: graph.exchangeCode.bind(graph),
+        inspectAccessToken: graph.inspectAccessToken.bind(graph),
+        validateAssets: graph.validateAssets.bind(graph),
+      } })
       const started = await start(setup)
       const request = completion(started, { sessionInfo: { wabaId: WABA_ID } })
       if (expected) {

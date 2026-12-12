@@ -228,6 +228,7 @@ test('launches only WhatsApp Business App onboarding in Coexistence mode', async
   assert.equal(options.extras.sessionInfoVersion, '3')
   assert.equal(options.response_type, 'code')
   assert.equal(options.override_default_response_type, true)
+  assert.equal(options.scope, 'whatsapp_business_management,whatsapp_business_messaging')
 
   environment.callback()({
     authResponse: { code: 'authorization-code-sensitive' },
@@ -756,7 +757,7 @@ test('24. reads public configuration from static process.env variables when no i
   assert.equal(result.maskedConfigId, '••••••3210')
 })
 
-test('Coexistence can finish with only the account ID, but rejects a malformed phone ID', async () => {
+test('accepts the Meta v4 Coexistence event with only waba_id', async () => {
   const environment = fakeMetaWindow()
   const controller = new AbortController()
   const finish = (data) => JSON.stringify({
