@@ -26,7 +26,7 @@ export interface MetaEmbeddedSignupResult {
   authorizationCode: string
   sessionInfo: {
     wabaId: string
-    phoneNumberId: string
+    phoneNumberId?: string
   }
 }
 
@@ -75,7 +75,7 @@ export type ParsedMetaEmbeddedSignupEvent =
   | {
       kind: 'finish'
       wabaId: string
-      phoneNumberId: string
+      phoneNumberId?: string
     }
   | { kind: 'cancel' }
   | { kind: 'error' }
@@ -225,10 +225,10 @@ export function parseMetaEmbeddedSignupMessage(
     const wabaId = metaId(payload.data.waba_id)
     const phoneNumberId = metaId(payload.data.phone_number_id)
     const businessId = payload.data.business_id
-    if (!wabaId || !phoneNumberId) return null
+    if (!wabaId || (payload.data.phone_number_id !== undefined && !phoneNumberId)) return null
     if (businessId !== undefined && !metaId(businessId)) return null
 
-    return { kind: 'finish', wabaId, phoneNumberId }
+    return { kind: 'finish', wabaId, ...(phoneNumberId ? { phoneNumberId } : {}) }
   }
 
   if (payload.event === 'CANCEL') {
@@ -326,7 +326,7 @@ export async function launchMetaEmbeddedSignup(
       }
       sessionInfo = {
         wabaId: parsed.wabaId,
-        phoneNumberId: parsed.phoneNumberId,
+        ...(parsed.phoneNumberId ? { phoneNumberId: parsed.phoneNumberId } : {}),
       }
       finishIfReady()
     }

@@ -28,7 +28,7 @@ export interface EmbeddedSignupStartData {
 
 export interface EmbeddedSignupMetaData {
   authorizationCode: string
-  sessionInfo: { wabaId: string; phoneNumberId: string }
+  sessionInfo: { wabaId: string; phoneNumberId?: string }
 }
 
 export interface EmbeddedSignupCompleteData {
@@ -55,7 +55,7 @@ interface EmbeddedSignupFlowDependencies {
       state: string
       nonce: string
       authorizationCode: string
-      sessionInfo: { wabaId: string; phoneNumberId: string }
+      sessionInfo: { wabaId: string; phoneNumberId?: string }
     },
     signal: AbortSignal,
   ): Promise<EmbeddedSignupCompleteData>
@@ -253,7 +253,7 @@ export class WhatsAppEmbeddedSignupFlow {
       if (metaData) {
         metaData.authorizationCode = ''
         metaData.sessionInfo.wabaId = ''
-        metaData.sessionInfo.phoneNumberId = ''
+        delete metaData.sessionInfo.phoneNumberId
       }
       startData = null
       metaData = null

@@ -33,7 +33,7 @@ export interface MetaEmbeddedSignupClient {
   validateAssets(
     accessToken: string,
     wabaId: string,
-    phoneNumberId: string,
+    phoneNumberId?: string,
   ): Promise<MetaAssetValidation>
 }
 
@@ -138,7 +138,7 @@ implements MetaEmbeddedSignupClient {
   async validateAssets(
     accessToken: string,
     wabaId: string,
-    phoneNumberId: string,
+    phoneNumberId?: string,
   ): Promise<MetaAssetValidation> {
     const requestConfiguration = {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -151,16 +151,9 @@ implements MetaEmbeddedSignupClient {
       timeout: 10_000,
     }
     try {
-      const [wabaResponse, phoneResponse, phonesResponse] = await Promise.all([
+      const [wabaResponse, phonesResponse] = await Promise.all([
         axios.get(
           metaGraphUrl(wabaId, this.configuration.graphApiVersion),
-          { ...requestConfiguration, params: {
-            ...requestConfiguration.params,
-            fields: 'id',
-          } },
-        ),
-        axios.get(
-          metaGraphUrl(phoneNumberId, this.configuration.graphApiVersion),
           { ...requestConfiguration, params: {
             ...requestConfiguration.params,
             fields: 'id',
@@ -179,16 +172,40 @@ implements MetaEmbeddedSignupClient {
         ),
       ])
       const resolvedWabaId = optionalString(wabaResponse?.data?.id)
+      const listing = phonesResponse?.data
+      const entries: unknown[] = Array.isArray(listing?.data) ? listing.data : []
+      const phoneIds = entries.map((entry) => {
+        const id = (entry as { id?: unknown } | null)?.id
+        return typeof id === 'string' && /^\d{5,32}$/.test(id) ? id : null
+      })
+      // Without a browser-provided ID, never guess from an incomplete or
+      // ambiguous account listing.
+      const candidate = phoneNumberId ?? (
+        phoneIds.length === 1 && listing?.paging?.next == null
+          ? phoneIds[0]
+          : null
+      )
+      if (
+        resolvedWabaId !== wabaId || !candidate || !phoneIds.includes(candidate)
+      ) {
+        return {
+          wabaId: resolvedWabaId || '',
+          phoneNumberId: '',
+          phoneBelongsToWaba: false,
+        }
+      }
+      const phoneResponse = await axios.get(
+        metaGraphUrl(candidate, this.configuration.graphApiVersion),
+        { ...requestConfiguration, params: {
+          ...requestConfiguration.params,
+          fields: 'id',
+        } },
+      )
       const resolvedPhoneNumberId = optionalString(phoneResponse?.data?.id)
-      const phoneIds = Array.isArray(phonesResponse?.data?.data)
-        ? phonesResponse.data.data.map((entry: unknown) =>
-          optionalString((entry as {id?: unknown})?.id),
-        ).filter((entry: string | null): entry is string => Boolean(entry))
-        : []
       return {
-        wabaId: resolvedWabaId || '',
+        wabaId: resolvedWabaId,
         phoneNumberId: resolvedPhoneNumberId || '',
-        phoneBelongsToWaba: phoneIds.includes(phoneNumberId),
+        phoneBelongsToWaba: resolvedPhoneNumberId === candidate,
       }
     } catch {
       throw new MetaEmbeddedSignupClientError('ASSET_VALIDATION_FAILED')

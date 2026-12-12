@@ -755,3 +755,29 @@ test('24. reads public configuration from static process.env variables when no i
   assert.equal(result.maskedAppId, '••••••7890')
   assert.equal(result.maskedConfigId, '••••••3210')
 })
+
+test('Coexistence can finish with only the account ID, but rejects a malformed phone ID', async () => {
+  const environment = fakeMetaWindow()
+  const controller = new AbortController()
+  const finish = (data) => JSON.stringify({
+    type: 'WA_EMBEDDED_SIGNUP',
+    event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+    data,
+  })
+  const waba_id = '12345678901'
+  const origin = 'https://www.facebook.com'
+  assert.equal(parseMetaEmbeddedSignupMessage(origin, finish({ waba_id, phone_number_id: null })), null)
+  const resultPromise = launchMetaEmbeddedSignup(startData(), {
+    signal: controller.signal,
+    browserWindow: environment.browserWindow,
+    loadSdk: async () => environment.sdk,
+  })
+  await Promise.resolve()
+  environment.browserWindow.emit(origin, finish({ waba_id }))
+  environment.callback()({ authResponse: { code: 'authorization-code-sensitive' } })
+  assert.deepEqual(await resultPromise, {
+    authorizationCode: 'authorization-code-sensitive',
+    sessionInfo: { wabaId: waba_id },
+  })
+  assert.equal(environment.listenerCount(), 0)
+})

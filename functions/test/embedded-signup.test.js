@@ -517,3 +517,44 @@ test('handler errors and logs never expose code, token, App Secret, state or non
   for (const value of sensitive) assert.equal(exposed.includes(value), false)
   assert.deepEqual(logs, [])
 })
+
+test('Coexistence resolves and persists only an unambiguous Graph phone number', async (t) => {
+  const axios = require('axios')
+  const { AxiosMetaEmbeddedSignupClient } = require('../lib/metaEmbeddedSignup')
+  const graph = new AxiosMetaEmbeddedSignupClient({
+    appId: APP_ID, appSecret: 'synthetic-only', graphApiVersion: 'v23.0',
+  })
+  for (const [label, data, paging, expected] of [
+    ['unique', [{ id: PHONE_NUMBER_ID }], undefined, true],
+    ['empty', [], undefined, false],
+    ['ambiguous', [{ id: PHONE_NUMBER_ID }, { id: '333333333333333' }], undefined, false],
+    ['incomplete', [{ id: PHONE_NUMBER_ID }], { next: 'https://example.test/next' }, false],
+  ]) {
+    await t.test(label, async (sub) => {
+      const paths = []
+      sub.mock.method(axios, 'get', async (url) => {
+        const path = new URL(url).pathname.replace('/v23.0/', '')
+        paths.push(path)
+        if (path === WABA_ID) return { data: { id: WABA_ID } }
+        if (path === WABA_ID + '/phone_numbers') return { data: { data, paging } }
+        if (path === PHONE_NUMBER_ID) return { data: { id: PHONE_NUMBER_ID } }
+        assert.fail('Unexpected Graph request')
+      })
+      const setup = testSetup({ meta: { validateAssets: graph.validateAssets.bind(graph) } })
+      const started = await start(setup)
+      const request = completion(started, { sessionInfo: { wabaId: WABA_ID } })
+      if (expected) {
+        const result = await setup.service.complete(caller, request)
+        assert.equal(result.connectionStatus, 'connected')
+        assert.equal(setup.store.completed[0].phoneNumberId, PHONE_NUMBER_ID)
+        assert.equal(setup.calls.storeToken.length, 1)
+      } else {
+        await assert.rejects(setup.service.complete(caller, request),
+          (error) => error.code === 'INVALID_PHONE_NUMBER_ID')
+        assert.equal(setup.store.completed.length, 0)
+        assert.equal(setup.calls.storeToken.length, 0)
+      }
+      assert.equal(paths.includes(PHONE_NUMBER_ID), expected)
+    })
+  }
+})

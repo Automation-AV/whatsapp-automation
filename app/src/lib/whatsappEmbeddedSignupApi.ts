@@ -55,7 +55,7 @@ export async function completeWhatsAppEmbeddedSignup(
     state: string
     nonce: string
     authorizationCode: string
-    sessionInfo: { wabaId: string; phoneNumberId: string }
+    sessionInfo: { wabaId: string; phoneNumberId?: string }
   },
   signal: AbortSignal,
 ): Promise<CompleteEmbeddedSignupResponse> {
@@ -65,7 +65,8 @@ export async function completeWhatsAppEmbeddedSignup(
     || !OPAQUE_VALUE_PATTERN.test(input.nonce)
     || !sensitiveCode(input.authorizationCode)
     || !META_ID_PATTERN.test(input.sessionInfo.wabaId)
-    || !META_ID_PATTERN.test(input.sessionInfo.phoneNumberId)
+    || (input.sessionInfo.phoneNumberId !== undefined
+      && !META_ID_PATTERN.test(input.sessionInfo.phoneNumberId))
   ) throw invalidResponse()
   const response = await safePost(
     'completeWhatsAppEmbeddedSignup',

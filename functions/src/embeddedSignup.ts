@@ -280,7 +280,7 @@ export class EmbeddedSignupService {
         companyId: request.companyId,
         tokenSecretRef,
         wabaId: request.sessionInfo.wabaId,
-        phoneNumberId: request.sessionInfo.phoneNumberId,
+        phoneNumberId: assets.phoneNumberId,
         permissions,
         tokenExpiresAtMs,
         completedAtMs: nowMs,
@@ -298,7 +298,7 @@ export class EmbeddedSignupService {
         mode: 'coexistence',
         connectionStatus: 'connected',
         wabaIdMasked: maskIdentifier(request.sessionInfo.wabaId),
-        phoneNumberIdMasked: maskIdentifier(request.sessionInfo.phoneNumberId),
+        phoneNumberIdMasked: maskIdentifier(assets.phoneNumberId),
         tokenExpiresAt: new Date(tokenExpiresAtMs).toISOString(),
         lastValidatedAt: completedAt,
       }
@@ -354,7 +354,7 @@ export class EmbeddedSignupService {
   private async validateAssets(
     accessToken: string,
     wabaId: string,
-    phoneNumberId: string,
+    phoneNumberId?: string,
   ) {
     try {
       return await this.metaClient.validateAssets(
@@ -409,7 +409,7 @@ function completeRequest(value: unknown): {
   state: string
   nonce: string
   authorizationCode: string
-  sessionInfo: {wabaId: string; phoneNumberId: string}
+  sessionInfo: {wabaId: string; phoneNumberId?: string}
 } {
   const request = asRecord(value)
   const sessionInfo = asRecord(request.sessionInfo)
@@ -420,13 +420,13 @@ function completeRequest(value: unknown): {
     consistentValue(sessionInfo.wabaId, sessionInfo.waba_id),
     'INVALID_WABA_ID',
   )
-  const phoneNumberId = metaId(
-    consistentValue(
-      sessionInfo.phoneNumberId,
-      sessionInfo.phone_number_id,
-    ),
-    'INVALID_PHONE_NUMBER_ID',
+  const suppliedPhoneNumberId = consistentValue(
+    sessionInfo.phoneNumberId,
+    sessionInfo.phone_number_id,
   )
+  const phoneNumberId = suppliedPhoneNumberId === undefined
+    ? undefined
+    : metaId(suppliedPhoneNumberId, 'INVALID_PHONE_NUMBER_ID')
   return {
     companyId: validCompanyId(request.companyId),
     mode: optionalString(request.mode) || '',
@@ -489,7 +489,7 @@ function validateAssets(
     phoneBelongsToWaba: boolean
   },
   expectedWabaId: string,
-  expectedPhoneNumberId: string,
+  expectedPhoneNumberId?: string,
 ): void {
   if (assets.wabaId !== expectedWabaId) {
     throw new EmbeddedSignupError(
@@ -499,7 +499,9 @@ function validateAssets(
     )
   }
   if (
-    assets.phoneNumberId !== expectedPhoneNumberId
+    !META_ID_PATTERN.test(assets.phoneNumberId)
+    || (expectedPhoneNumberId !== undefined
+      && assets.phoneNumberId !== expectedPhoneNumberId)
     || !assets.phoneBelongsToWaba
   ) {
     throw new EmbeddedSignupError(
@@ -588,7 +590,7 @@ function consistentValue(first: unknown, second: unknown): unknown {
   if (first !== undefined && second !== undefined && first !== second) {
     throw invalidRequest()
   }
-  return first ?? second
+  return first === undefined ? second : first
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
